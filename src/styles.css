@@ -1,0 +1,106 @@
+:root {
+  color-scheme: dark;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #0b1120;
+  color: #e2e8f0;
+}
+
+.shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+}
+
+header h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.5rem;
+  margin-bottom: 4px;
+}
+
+.subtitle {
+  color: #94a3b8;
+  margin-top: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.card {
+  background: #111a2e;
+  border: 1px solid #1e293b;
+  border-radius: 14px;
+  padding: 18px;
+}
+
+.panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.05rem;
+  margin-top: 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+}
+
+.stat-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.stat-value {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.status-normal { color: #4ade80; }
+.status-warning { color: #fbbf24; }
+.status-critical { color: #f87171; }
+.status-unknown { color: #94a3b8; }
+
+.recs { padding-left: 18px; }
+.recs li { margin-bottom: 6px; }
+
+.form { display: grid; gap: 10px; }
+.form label { display: grid; gap: 4px; font-size: 0.85rem; color: #94a3b8; text-transform: capitalize; }
+.form input { padding: 8px 10px; border-radius: 8px; border: 1px solid #334155; background: #0b1120; color: inherit; }
+.form input:focus { outline: 1px solid #38bdf8; }
+
+button {
+  padding: 9px 14px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #1d4ed8;
+  color: #f8fafc;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.6; cursor: default; }
+
+.row { display: flex; gap: 10px; }
+.hint, .notice { color: #94a3b8; font-size: 0.85rem; }
+.notice { background: #16233d; border: 1px solid #1e3a5f; border-radius: 8px; padding: 10px 12px; }
+
+footer { margin-top: 32px; color: #64748b; font-size: 0.85rem; }

@@ -1,27 +1,63 @@
-VIRTUAL ORGAN-ON-CHIP — SOURCE CODE
+# Virtual Organ-on-Chip (Smart Liver-on-a-Chip)
 
-The supplied implementation is a single self-contained HTML file.
-- HTML: page structure and controls
-- CSS: styling inside the <style> sections
-- JavaScript: simulation, monitoring, AI logic, animation and interactions
-- Three.js: 3D chip scene and particle/cell visualisation, implemented in JavaScript
+Prototype full-stack project: a FastAPI backend that stores simulated chip
+telemetry, runs a transparent rule-based analysis of each reading, keeps a pump
+command log and an experiment register, plus a React (Vite) dashboard for
+entering readings and sending simulated pump commands.
 
-Open Virtual Organ-on-Chip.html in a browser to run it. An internet connection may be needed for externally loaded fonts and the Three.js library, depending on how the page loads that library.
+**All readings and outcomes are simulated.** This is an illustrative model, not
+a validated physical-chip, CFD or clinical simulation.
 
-Note: all readings and biological outcomes in this project are simulated, as stated in the source page. This is an illustrative model, not a validated physical-chip or full CFD simulation.
-# React + Vite
+## Repository layout
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+- `backend/` — FastAPI service (`main.py`), Pydantic schemas, SQLite storage
+  (`database.py`) and the analysis/recommendations/device services under
+  `backend/services/`.
+- `src/` — React dashboard served by Vite (`index.html` is the entry point).
+- `Virtual Organ-on-chip.html` — the original self-contained single-file demo
+  (HTML + CSS + JS + Three.js scene). Open it directly in a browser.
 
-Currently, two official plugins are available:
+## Run the backend
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+python -m pip install -r backend/requirements.txt
+uvicorn backend.main:app --reload
+```
 
-## React Compiler
+The API is served on `http://127.0.0.1:8000`, with interactive docs at
+`/docs`. SQLite data is written to `organ_on_chip.db` in the repository root
+(ignored by git).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Run the frontend
 
-## Expanding the ESLint configuration
+```bash
+npm install
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The dashboard polls `http://127.0.0.1:8000/api/dashboard`; start the backend
+first. To point it at another API instance, set `VITE_API_BASE` in `.env.local`.
+
+`.env.local` also carries the Supabase project URL and publishable key used by
+the frontend template (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`).
+The publishable key is a client-side key; never put a service-role key in this
+file.
+
+## API summary
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Liveness probe |
+| GET | `/api/device/status` | Simulated device/pump state |
+| POST | `/api/telemetry` | Store a reading and return its analysis |
+| GET | `/api/telemetry/latest` | Most recent stored reading |
+| GET | `/api/dashboard` | Latest reading + analysis + recommendations |
+| POST | `/api/ai/analyze` | Rule-based analysis without storing |
+| POST | `/api/control/pump` | Log a simulated pump ON/OFF command |
+| GET | `/api/control/history` | Recent pump commands |
+| POST/GET | `/api/experiments` | Create/list experiment records |
+
+## Safety note
+
+The pump control endpoint only updates an in-memory simulated state and rows
+in SQLite. No GPIO or hardware output is activated anywhere in this codebase.
