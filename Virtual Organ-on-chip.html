@@ -1,0 +1,1390 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Virtual Organ-on-Chip</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout concept: a lab bench in five labelled sections. Interactive 3D chip first, then controls, live readings, AI centre, performance analysis. */
+:root{
+  --bg:#edf2f3; --surface:#fbfdfd; --surface2:#e2eaec; --ink:#0e1d22; --muted:#53686f; --line:#cddadd;
+  --accent:#0a7c78; --accent-ink:#ffffff;
+  --c-flow:#1d66c9; --c-temp:#c9461c; --c-ph:#7a45c9; --c-do:#08867a;
+  --ok:#12803f; --warn:#a86d00; --crit:#cc3030;
+  --ok-bg:#dcf1e4; --warn-bg:#f8ebc6; --crit-bg:#fadada; --edge:#9db3b8;
+  --f-head:'Space Grotesk',system-ui,sans-serif; --f-body:'Inter',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a1316; --surface:#111e23; --surface2:#182a31; --ink:#e3eef0; --muted:#8aa3aa; --line:#25393f;
+  --accent:#3cc4bb; --accent-ink:#06201f;
+  --c-flow:#6aa6ff; --c-temp:#ff875d; --c-ph:#b58cff; --c-do:#3fd1bf;
+  --ok:#4cc47d; --warn:#e0b040; --crit:#ff6b6b;
+  --ok-bg:#12301f; --warn-bg:#35290a; --crit-bg:#3a1517; --edge:#35505a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a1316; --surface:#111e23; --surface2:#182a31; --ink:#e3eef0; --muted:#8aa3aa; --line:#25393f;
+  --accent:#3cc4bb; --accent-ink:#06201f;
+  --c-flow:#6aa6ff; --c-temp:#ff875d; --c-ph:#b58cff; --c-do:#3fd1bf;
+  --ok:#4cc47d; --warn:#e0b040; --crit:#ff6b6b;
+  --ok-bg:#12301f; --warn-bg:#35290a; --crit-bg:#3a1517; --edge:#35505a; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+.wrap{max-width:1280px;margin:0 auto;padding-block:20px 36px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--f-head);margin:0;text-wrap:balance}
+h1{font-size:24px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:15px;font-weight:600}
+h3.sec{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:14px;display:flex;align-items:center;gap:10px}
+h3.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+
+.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+nav a{text-decoration:none;font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--ink);background:var(--surface)}
+nav a:hover{border-color:var(--accent)}
+.clock{font-family:var(--f-mono);font-size:13px;color:var(--muted);padding:0 6px}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.55;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:6px 10px;cursor:pointer;font-family:var(--f-mono);font-size:12px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.tag{font-family:var(--f-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.g21{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+.note{color:var(--muted);font-size:12px;margin:8px 0 0}
+.tb{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:8px}
+.chk{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+.chk input{accent-color:var(--accent)}
+
+#v3dWrap{position:relative;border:1px solid var(--line);border-radius:8px;background:linear-gradient(180deg,#f4f7f8 0%,#dde3e6 58%,#c3ccd0 100%);overflow:hidden}
+#v3d{height:480px;touch-action:none;cursor:grab;position:relative}
+#v3d:active{cursor:grabbing}
+#v3d canvas{display:block;width:100%;height:100%}
+#v3dLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;font-size:11px;line-height:1;white-space:nowrap;padding:3px 6px;border-radius:4px;background:var(--surface);border:1px solid var(--line);color:var(--ink);will-change:transform}
+.lb.port{font-weight:600;border-color:var(--accent);color:var(--accent)}
+.lb.sens{font-family:var(--f-mono);border-width:2px}
+.lb.layer{color:var(--muted);background:transparent;border-color:transparent;font-style:italic}
+.hud{position:absolute;left:10px;bottom:8px;font-size:11px;color:#46585e;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:12px;color:var(--muted);margin-top:10px}
+.ramp{display:inline-block;width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(216 90% 55%),hsl(150 90% 55%),hsl(60 90% 55%),hsl(0 90% 55%));vertical-align:middle}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.nowebgl{padding:60px 20px;text-align:center;color:var(--muted)}
+
+.scen{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.scen button{background:var(--surface2);border:1px solid transparent;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:13px}
+.scen button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.scen button:hover{border-color:var(--accent)}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-bottom:9px;font-size:13px}
+.sl output{font-family:var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.sl input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.sw2{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;margin-top:12px}
+.sw2 input{width:38px;height:22px;appearance:none;background:var(--surface2);border:1px solid var(--line);border-radius:999px;position:relative;cursor:pointer;transition:background .15s;flex:none}
+.sw2 input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.sw2 input:checked{background:var(--accent);border-color:var(--accent)}
+.sw2 input:checked::after{transform:translateX(16px);background:var(--accent-ink)}
+
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tile{display:flex;flex-direction:column;gap:6px}
+.th{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lbl{display:flex;align-items:center;gap:7px;font-weight:600;font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.pill{font-family:var(--f-mono);font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--ok-bg);color:var(--ok);white-space:nowrap}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.crit{background:var(--crit-bg);color:var(--crit)}
+.pill.info{background:var(--surface2);color:var(--c-ph)}
+.val{font-family:var(--f-mono);font-size:30px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.1}
+.val small{font-size:13px;color:var(--muted);margin-left:4px}
+.sub{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tile canvas{display:block;width:100%;height:120px}
+
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kv div{display:flex;flex-direction:column}
+.kv span{font-size:11px;color:var(--muted)}
+.kv b{font-family:var(--f-mono);font-weight:500;font-size:17px;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:var(--surface2);position:relative;overflow:hidden}
+.bar>i{position:absolute;inset:0 auto 0 0;background:var(--ok);border-radius:4px;transition:width .2s}
+.bar>u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.55}
+.pr{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}
+.bio{display:grid;grid-template-columns:130px 1fr 104px;gap:4px 10px;align-items:center;font-size:13px;margin-bottom:8px}
+.bio b{font-family:var(--f-mono);font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.status{display:flex;gap:8px;align-items:flex-start;margin:6px 0 10px;padding:8px 10px;background:var(--surface2);border-radius:6px;font-size:13px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--ok);margin-top:6px;flex:none}
+
+.big{font-family:var(--f-mono);font-size:26px;font-weight:500;font-variant-numeric:tabular-nums}
+.vote{display:grid;grid-template-columns:104px 1fr 38px;gap:8px;align-items:center;font-size:12px;margin-top:5px}
+.vote span:last-child{font-family:var(--f-mono);text-align:right;color:var(--muted)}
+.vote .bar i{background:var(--c-ph)}
+.vote.top .bar i{background:var(--accent)}
+.vote.top span:first-child{font-weight:600}
+.why{font-size:13px;display:flex;flex-direction:column;gap:6px}
+.why p{margin:0}
+.why .h{font-size:11px;font-family:var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:4px 8px 6px 0;border-bottom:1px solid var(--line)}
+td{padding:6px 8px 6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:top}
+td.num,th.num{text-align:right}
+tr.live td,tr.hl td{background:var(--surface2)}
+.zbar{display:inline-block;height:6px;border-radius:3px;background:var(--ok);vertical-align:middle;min-width:2px}
+.zbar.warn{background:var(--warn)} .zbar.crit{background:var(--crit)}
+.act{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;min-height:24px}
+.act .pill{font-family:var(--f-body);font-weight:500}
+.feed{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto;display:flex;flex-direction:column}
+.feed li{display:grid;grid-template-columns:48px 52px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.feed time{font-family:var(--f-mono);color:var(--muted);font-size:12px}
+.feed small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.sev{font-family:var(--f-mono);font-size:11px;font-weight:600;text-transform:uppercase}
+.sev.warn{color:var(--warn)} .sev.crit{color:var(--crit)} .sev.ok{color:var(--ok)} .sev.info{color:var(--c-ph)}
+.empty{color:var(--muted);padding:8px 0}
+.scroll{overflow-x:auto}
+.hist{max-height:300px;overflow:auto}
+canvas.wide{display:block;width:100%;height:170px}
+details{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px 16px}
+summary{cursor:pointer;font-family:var(--f-head);font-weight:600}
+details ul{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
+details li{margin-bottom:4px}
+details code{font-family:var(--f-mono);font-size:12px;color:var(--ink)}
+
+@media (max-width:1100px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:980px){.g2,.g21{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.tiles{grid-template-columns:minmax(0,1fr)}#v3d{height:380px}.bio{grid-template-columns:100px 1fr 92px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.legendLayers{position:absolute;right:10px;top:8px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:11px;line-height:1.7;pointer-events:none;max-width:230px;opacity:.94}
+.legendLayers b{display:inline-block;width:16px;height:16px;line-height:16px;border-radius:50%;text-align:center;background:var(--accent);color:var(--accent-ink);font-size:10px;margin-right:6px}
+.lb.chip{width:18px;height:18px;padding:0;line-height:15px;text-align:center;border-radius:50%;background:var(--accent);color:var(--accent-ink);border-color:var(--surface);font-weight:600}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Virtual Organ-on-Chip</h1>
+      <p>Microfluidic simulation with machine-learning monitoring. Every reading on this page is simulated.</p>
+    </div>
+    <nav aria-label="Sections">
+      <span class="clock" id="clock" aria-label="Simulated time">T+00:00</span>
+      <a href="#s1">1 Chip explorer</a><a href="#s2">2 Control</a><a href="#s3">3 Monitoring</a><a href="#s4">4 AI centre</a><a href="#s5">5 Performance</a>
+    </nav>
+  </header>
+
+  <h3 class="sec" id="s1">1 · Virtual chip explorer</h3>
+  <section class="card" aria-label="Interactive 3D chip">
+    <div class="tb">
+      <button class="btn" id="viewReset" type="button">Reset view</button>
+      <label class="chk"><input type="checkbox" id="autoRot" checked> Auto-rotate</label>
+      <label class="chk"><input type="checkbox" id="showPorts" checked> Labels</label>
+    </div>
+    <div id="v3dWrap">
+      <div id="v3d" aria-label="Rotatable 3D organ-on-chip. Drag to rotate, or use the arrow keys. Click, then scroll to zoom."></div>
+      <div id="v3dLabels"></div>
+      <div class="hud">Drag to rotate · click, then scroll to zoom · double-click to reset</div>
+    </div>
+    <div class="legend">
+      <span>Particle speed <span class="ramp" aria-hidden="true"></span> slow to fast</span>
+    </div>
+    <p class="note">Simplified hydraulic model for illustration: flow splits between two separate channels by resistance, and speed rises where the top channel narrows. It is not a full CFD simulation and has not been validated against a physical chip.</p>
+  </section>
+
+  <h3 class="sec" id="s2">2 · Simulation control</h3>
+  <div class="g2">
+    <section class="card" aria-labelledby="h-ctl">
+      <div class="ch"><h2 id="h-ctl">Run and scenario</h2><span class="tag">fresh start per scenario</span></div>
+      <div class="sl" style="grid-template-columns:1fr auto"><label for="tissue">Tissue or cell type</label>
+        <select id="tissue" class="btn" aria-describedby="tissueNote">
+          <option value="liver" selected>Liver · human hepatocytes</option>
+          <option value="generic">Generic tissue (original model)</option>
+          <optgroup label="Coming soon"><option disabled>Kidney proximal tubule</option><option disabled>Lung alveolus</option><option disabled>Heart muscle</option><option disabled>Gut epithelium</option><option disabled>Blood–brain barrier</option></optgroup>
+        </select></div>
+      <p class="note" id="tissueNote"></p>
+      <div class="tb">
+        <button class="btn primary" id="runBtn" type="button">Pause</button>
+        <div class="seg" role="group" aria-label="Simulation speed">
+          <button type="button" data-speed="1" aria-pressed="false">1×</button>
+          <button type="button" data-speed="3" aria-pressed="true">3×</button>
+          <button type="button" data-speed="10" aria-pressed="false">10×</button>
+        </div>
+        <button class="btn" id="resetBtn" type="button">Reset to defaults</button>
+      </div>
+      <div class="scen" id="scen" role="group" aria-label="Fault scenarios"></div>
+      <p class="note" id="scenNote"></p>
+      <label class="sw2"><input type="checkbox" id="aiOn" checked> AI feedback control of the pump</label>
+      <label class="chk" style="margin-top:12px"><input type="checkbox" id="contSim"> Continue the existing simulation when I pick a scenario</label>
+      <p class="note">Off by default: each scenario starts from healthy tissue with a 60 s healthy history, and the previous run stays in the history table. Reset restores the default conditions and AI control.</p>
+    </section>
+    <section class="card" aria-labelledby="h-cond">
+      <div class="ch"><h2 id="h-cond">Operating conditions</h2><span class="tag">edit live</span></div>
+      <div class="sl"><label for="sBase">Baseline pump flow</label><output id="oBase"></output><input type="range" id="sBase" min="10" max="120" step="1"></div>
+      <div class="sl"><label for="sLoad">Cell metabolic load</label><output id="oLoad"></output><input type="range" id="sLoad" min="0.5" max="5" step="0.1"></div>
+      <div class="sl"><label for="sAcid">Acid production</label><output id="oAcid"></output><input type="range" id="sAcid" min="1" max="6" step="0.1"></div>
+      <div class="sl"><label for="sO2">O₂ in supplied medium</label><output id="oO2"></output><input type="range" id="sO2" min="1.5" max="9" step="0.1"></div>
+      <div class="sl"><label for="sOccl">Top-channel narrowing</label><output id="oOccl"></output><input type="range" id="sOccl" min="0" max="85" step="1"></div>
+      <div class="sl"><label for="sHeat">Heater plate offset</label><output id="oHeat"></output><input type="range" id="sHeat" min="-5" max="6" step="0.1"></div>
+      <label class="chk"><input type="checkbox" id="cBubble"> Air bubbles enter the inlet</label>
+    </section>
+  </div>
+
+  <h3 class="sec" id="s3">3 · Live monitoring</h3>
+  <div class="tiles" id="tiles"></div>
+  <div class="g2">
+    <section class="card" aria-labelledby="h-hyd">
+      <div class="ch"><h2 id="h-hyd">Pressure and channel flow</h2><span class="tag">illustrative hydraulic model</span></div>
+      <div class="kv">
+        <div><span>Pump command</span><b id="kCmd">50</b></div>
+        <div><span>Pressure (kPa)</span><b id="kP">1.7</b></div>
+        <div><span>Flow to top channel</span><b id="kSplit">62%</b></div>
+        <div><span>Top velocity (mm/s)</span><b id="kV1">1.7</b></div>
+        <div><span>Bottom velocity (mm/s)</span><b id="kV2">2.7</b></div>
+        <div><span>Peak at narrowing</span><b id="kV3">1.7</b></div>
+      </div>
+      <div class="pr"><span>Channel pressure</span><span id="pTxt">warn 5.0 · critical 7.0 kPa</span></div>
+      <div class="bar" aria-hidden="true"><i id="pBar" style="width:20%"></i><u style="left:62.5%"></u><u style="left:87.5%"></u></div>
+      <p class="note">Narrowing raises resistance. The pump pushes harder (pressure up) while less volume gets through (flow down), and flow shifts toward the open bottom channel. Wall shear in the top channel: <b id="kShear">0.03</b> Pa.</p>
+    </section>
+    <section class="card" aria-labelledby="h-bio">
+      <div class="ch"><h2 id="h-bio">Simulated tissue indicators</h2><span class="tag">not measured biology</span></div>
+      <div id="bio"></div>
+      <p class="note">These indicators are computed from the simulated pH, oxygen and temperature. They illustrate how conditions could affect tissue and are not experimental viability outcomes.</p>
+    </section>
+  </div>
+
+  <section class="card" id="liverCard" aria-labelledby="h-liv">
+    <div class="ch"><h2 id="h-liv">Liver readings · human hepatocytes</h2><span class="tag" id="livClock">tissue time 0 h</span></div>
+    <div class="scroll"><table><thead><tr><th>Reading</th><th class="num">Now</th><th>Reference or typical range</th><th>Basis</th></tr></thead><tbody id="livBody"></tbody></table></div>
+    <p class="note">Values respond live to flow, oxygen supply, temperature, pH and metabolic load. Oxygen is converted at 0.042 mg/L per mmHg. One simulated second stands for 5 minutes of tissue time, so a 3-minute run covers about 15 hours. “Lit” means the number or its shape is taken from a paper. “Fit” means the curve was fitted to a published trend. “Assumed” means the literature gives no usable number and the value is a labelled placeholder.</p>
+    <details style="margin-top:10px"><summary>Liver parameter sheet and sources</summary>
+      <ul>
+        <li><b>Oxygen gradient (Lit).</b> Sinusoidal oxygen runs from about 60–70 mmHg periportal to about 25–35 mmHg perivenous. Default target here is 50 mmHg (2.1 mg/L), the midlobular value. Warning band 25–75 mmHg, critical below 20 mmHg. <a href="https://doi.org/10.1016/j.redox.2016.12.001" target="_blank" rel="noopener">Kietzmann 2017, Redox Biology</a>.</li>
+        <li><b>Flow sets oxygen (Fit).</b> In liver microphysiology systems, outlet oxygen falls roughly in proportion to 1/flow, so oxygen here follows supply − consumption ÷ flow. Supply is 150 mmHg (6.3 mg/L, 20 % O₂). <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5661766" target="_blank" rel="noopener">Lee-Montiel et al. 2017</a>; <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7325921/" target="_blank" rel="noopener">zonation needs both oxygen level and flux</a>.</li>
+        <li><b>Oxygen uptake (Lit range).</b> Cultured hepatocytes use roughly 0.2–0.5 nmol O₂ per second per million cells. The model uses 0.30 with Michaelis–Menten saturation (half-saturation 4 mmHg, assumed) and a Q10 of 2 for temperature. <a href="https://doi.org/10.1016/j.freeradbiomed.2011.05.024" target="_blank" rel="noopener">Wagner et al. 2011</a>.</li>
+        <li><b>Zonation of function (Lit, qualitative).</b> Higher oxygen favours periportal functions such as urea synthesis. Lower oxygen favours perivenous functions: CYP3A4, CYP2E1 (acetaminophen bioactivation) and lipid handling. The weights in the model are Fit or Assumed. Same Lee-Montiel and Kietzmann papers.</li>
+        <li><b>Albumin and urea baselines (Assumed within the typical range).</b> 37 µg/day and 70 µg/day per million cells at full health, inside the ranges usually reported for perfused human hepatocyte chips. <a href="https://doi.org/10.1126/scitranslmed.aax5516" target="_blank" rel="noopener">Jang et al. 2019, Liver-Chip</a>.</li>
+        <li><b>Hypoxia (Assumed shape).</b> Function falls steeply below about 10 mmHg and the hypoxia-signalling index (HIF-like) rises below about 25 mmHg. Oxygen above about 110 mmHg reduces function by up to 40 % to represent oxidative stress.</li>
+        <li><b>Temperature (Lit anchor, Assumed curve).</b> Hyperthermia disturbs hepatocyte metabolism and viability. Viability loss is anchored so that 40.5 °C for 24 h removes about 35 % of cells, and function follows a Gaussian around 37 °C with a width of 2.5 °C. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6835778/" target="_blank" rel="noopener">Hepatic metabolic derangements triggered by hyperthermia</a>.</li>
+        <li><b>pH (Assumed).</b> No dose–response was found for hepatocytes in chips. Function follows a Gaussian around 7.40 with a width of 0.3.</li>
+        <li><b>Steatosis index and LDH leakage (Assumed).</b> Both are model indices that rise with hypoxia, acid, high oxygen and falling viability. They are not measured lipid or LDH values.</li>
+        <li><b>Flow units.</b> The pump is shown in the same scaled µL/min as the generic model. Real liver chips run far slower per million cells, so read flow as relative, not as a protocol.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="h-cell">
+    <div class="ch"><h2 id="h-cell">Cell tracking and collector</h2><span class="tag">simulated cells</span></div>
+    <div class="g2">
+      <div>
+        <div class="tb">
+          <button class="btn primary" id="sendCell" type="button">Send a cell</button>
+          <button class="btn" id="sendTen" type="button">Send 10</button>
+          <label class="tag" for="cellCh">Enter at</label>
+          <select id="cellCh" class="btn"><option value="0">Top channel</option><option value="1">Bottom channel</option></select>
+        </div>
+        <label class="chk"><input type="checkbox" id="cellAuto"> Send a cell every 5 s</label>
+        <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Arrived in the collector</th><th class="num">Healthy</th><th class="num">Stressed</th><th class="num">Dead</th><th class="num">Total</th></tr></thead><tbody id="collBody"></tbody></table></div>
+        <p class="note" id="collTransit"></p>
+        <p class="note" id="collCauses"></p>
+      </div>
+      <div>
+        <div class="ch" style="margin-bottom:6px"><h2 style="font-size:13px" id="fcHead">Followed cell</h2><span class="pill" id="fcState">–</span></div>
+        <div class="pr"><span>Journey to the collector</span><span id="fcPos">0%</span></div><div class="bar" aria-hidden="true"><i id="fcBarPos" style="width:0;background:var(--accent)"></i></div>
+        <div class="pr" style="margin-top:8px"><span>Damage (dies at 100%)</span><span id="fcDmg">0%</span></div><div class="bar" aria-hidden="true"><i id="fcBarDmg" style="width:0"></i></div>
+        <ul class="feed" id="fcLog" style="max-height:150px;margin-top:8px"></ul>
+      </div>
+    </div>
+    <p class="note">Cells are simulated. Each one feels the same pH, oxygen and temperature as the medium, so damage builds faster when conditions are worse or when flow is slow and the cell stays in the chip longer. A narrowed or bubble-blocked top channel therefore holds cells back and exposes them for longer. The tissue also sheds cells at a low rate that rises with stress, and stressed tissue sheds mostly stressed or dead cells. This is an illustrative model, not measured cell biology.</p>
+  </section>
+
+  <h3 class="sec" id="s4">4 · AI intelligence centre</h3>
+  <div class="status" aria-live="polite"><i id="aiDot"></i><span id="aiTxt">Nominal</span></div>
+  <div class="g2">
+    <section class="card" aria-labelledby="h-if">
+      <div class="ch"><h2 id="h-if">Anomaly detection · Isolation Forest</h2><span class="tag" id="mlTag">training…</span></div>
+      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span class="big" id="scoreVal">–</span><span class="pill" id="scorePill">LEARNING</span><span class="note" style="margin:0" id="scoreThr"></span></div>
+      <canvas id="cv-score" class="wide" style="height:120px;margin-top:8px" role="img" aria-label="Anomaly score over the last 150 seconds"></canvas>
+      <p class="note" id="mlInfo"></p>
+    </section>
+    <section class="card" aria-labelledby="h-rf">
+      <div class="ch"><h2 id="h-rf">Fault identification · Random Forest</h2><span class="tag">8 operating classes</span></div>
+      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span class="big" id="clsTop" style="font-size:20px">–</span><span class="pill info" id="clsConf"></span></div>
+      <div id="cls" style="margin-top:6px"></div>
+      <p class="note" id="clsAgree"></p>
+    </section>
+    <section class="card" aria-labelledby="h-why">
+      <div class="ch"><h2 id="h-why">Why the AI acted</h2><span class="tag">latest decision</span></div>
+      <div class="why" id="why"><p class="empty">No decision yet. Choose a scenario to watch the AI explain itself.</p></div>
+    </section>
+    <section class="card" aria-labelledby="h-cmp">
+      <div class="ch"><h2 id="h-cmp">Normal baseline vs now</h2><span class="tag">10 model inputs</span></div>
+      <div class="scroll"><table><thead><tr><th>Input</th><th>Normal range</th><th class="num">Now</th><th>Departure</th></tr></thead><tbody id="cmpBody"></tbody></table></div>
+      <p class="note">Normal range comes from simulated healthy runs across different flow rates and cell loads. Departure is measured in standard deviations.</p>
+    </section>
+    <section class="card" aria-labelledby="h-ctrl">
+      <div class="ch"><h2 id="h-ctrl">What flow can and cannot fix</h2><span class="tag">controllability</span></div>
+      <div class="scroll"><table><thead><tr><th>Condition</th><th>Pump flow?</th><th>What is needed</th></tr></thead><tbody id="ctrlBody"></tbody></table></div>
+    </section>
+    <section class="card" aria-labelledby="h-al">
+      <div class="ch"><h2 id="h-al">AI alerts</h2><span class="tag">rules and ML together</span></div>
+      <div class="act" id="active"></div>
+      <ul class="feed" id="feed"></ul>
+    </section>
+  </div>
+
+  <h3 class="sec" id="s5">5 · Performance analysis</h3>
+  <div class="g21">
+    <section class="card" aria-labelledby="h-bn">
+      <div class="ch"><h2 id="h-bn">Scenario comparison: AI control off vs on</h2><span class="tag" id="benchStatus">not run</span></div>
+      <div class="tb"><button class="btn primary" id="benchBtn" type="button">Run comparison (8 scenarios × 2)</button><span class="note" style="margin:0">Headless runs, 3 repeats each, 180 s of fault after a 60 s healthy start.</span></div>
+      <canvas id="cv-bench" class="wide" role="img" aria-label="Time in range per scenario with AI off and on"></canvas>
+      <div class="scroll"><table><thead><tr><th>Scenario</th><th class="num">In range off</th><th class="num">In range on</th><th class="num">Worst pH off / on</th><th class="num">Min viability off / on</th><th>Recovers</th></tr></thead><tbody id="benchBody"><tr><td colspan="6" class="empty">Press the button to compare how each scenario behaves with and without the AI controller.</td></tr></tbody></table></div>
+    </section>
+    <section class="card" aria-labelledby="h-hi">
+      <div class="ch"><h2 id="h-hi">Simulation history</h2><span class="tag">saved in this browser</span></div>
+      <div class="hist scroll"><table>
+        <thead><tr><th>Run</th><th class="num">Length</th><th class="num">In range</th><th class="num">Alerts</th><th class="num">Detect</th><th class="num">Min viab.</th><th class="num">AI on</th></tr></thead>
+        <tbody id="hist"></tbody>
+      </table></div>
+      <p class="note">In range counts seconds when flow, temperature, pH, oxygen and pressure were all inside their limits. Detect is seconds from the start to the first alert.</p>
+    </section>
+  </div>
+
+  <details>
+    <summary>Model assumptions and parameters</summary>
+    <ul>
+      <li><b>Simulated data.</b> All sensor readings, tissue indicators and results come from this page's own model. Nothing is measured from a real chip or cells.</li>
+      <li><b>Hydraulics (illustrative).</b> Two parallel channels, top 1.0 × 0.3 mm and bottom 0.5 × 0.3 mm, each 12 mm long. Flow splits by parallel-plate conductance, and a narrowed channel’s resistance scales as <code>1/w³</code>. Pressure is <code>0.4 + 0.025 × command × (resistance ratio)</code> kPa. Delivered flow is <code>command ÷ (1 + 0.6 × (resistance ratio − 1))</code>, like a compliant pump losing flow as resistance rises. Particle speed in the 3D view is the channel velocity, divided by the remaining width where the channel narrows, with a parabolic profile across the width. Velocity is flow divided by cross-section; wall shear uses <code>6μQ/(w h²)</code> with μ = 0.78 mPa·s. This is not CFD.</li>
+      <li><b>pH.</b> <code>dpH/dt = −0.001 × acid × metabolism + 0.0004 × flow × (7.45 − pH)</code>. Fresh medium is assumed to arrive at pH 7.45. Buffering chemistry is not modelled.</li>
+      <li><b>Oxygen.</b> <code>dO₂/dt = 0.0004 × flow × (supply − O₂) − k × metabolism</code> in mg/L. Generic tissue: k = 0.008, supply 6.9 mg/L. Liver: k = 0.084 and supply 6.3 mg/L (150 mmHg), which puts the default target at 50 mmHg.</li>
+      <li><b>Temperature.</b> First-order lag (20 s) toward the heater plate setting. Metabolism doubles per 10 °C (Q10 = 2).</li>
+      <li><b>Cell colour and tissue indicators.</b> Visual stress indicators derived from pH, oxygen and temperature deviations. Viability is a simple damage and recovery counter.</li>
+      <li><b>Cells.</b> A cell’s damage grows at <code>0.3 × (stress × sensitivity − 0.3) ÷ 0.7</code> per second once its stress passes 0.3, and falls slowly below 0.2. Healthy below 35% damage, stressed up to 100%, dead at 100%. Stress is the same index as the tissue indicators. Shedding rate is <code>0.03 + 0.7 × (stress − 0.25)</code> cells per second.</li>
+      <li><b>What flow cannot fix.</b> Raising flow helps low pH and low oxygen only while supply medium is adequate and pressure stays below its limit. Temperature drift, a weak oxygen supply, bubbles and blockages need a different intervention.</li>
+      <li><b>ML models.</b> An Isolation Forest (100 trees, 256-sample subsets) learns normal operation from simulated healthy runs. A Random Forest (60 trees, depth 9) is trained on simulated fault episodes and tested on held-out episodes. Accuracy on simulated data does not predict accuracy on real hardware. The rule-based safety layer stays active beside both models.</li>
+    </ul>
+  </details>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+/* ================= utilities ================= */
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,u)=>a+(b-a)*u;
+let rnd=Math.random;
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(){let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+const fmtT=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+/* ================= model constants (documented in the assumptions panel) ================= */
+const DT=0.25, KK=0.0004, PROD=0.001, CONS=0.008, PHIN=7.45, MU=0.78e-3;
+const TOP={w:1.0,h:0.3,L:12}, BOT={w:0.5,h:0.3,L:12};          // mm
+const G1=1/(1/(TOP.w*Math.pow(TOP.h,3))), G2=1/(1/(BOT.w*Math.pow(BOT.h,3))), G0=G1+G2;   // parallel-plate conductance, arbitrary units
+const hyd=occl=>{const g1=G1*Math.pow(1-occl,3),gt=g1+G2;return {Rn:G0/gt,f1:g1/gt};};
+const trapS=s=>{const d=Math.abs(s-0.5)*7.6;return d<=0.45?1:d>=1.3?0:(1.3-d)/0.85;};
+const NOMINAL={base:50,load:1,acid:1,o2:6.9,occl:0,heat:0,bubble:false};
+const MG=0.042;   // mg/L of dissolved O2 per mmHg at 37 C (water, Henry's law)
+const TISSUES={
+  generic:{id:'generic',name:'Generic tissue',liver:false,cons:0.008,o2:6.9,doT:6.5,warnLo:5.5,warnHi:8.2,crit:4.5,sLo:6.0,sSc:3.0,sHi:8.2,sHiSc:2.0,
+    ctlLo:5.8,ctlSc:0.6,ctlHi:7.8,ctlHiSc:0.6,sl:[4.5,9.5],o2drop:5.7,o2high:9.0,fpDrop:[5.3,5.8],fpHigh:[8.8,9.5],normBase:[30,90],normLoad:[0.75,1.45],overLoad:4.5,fpOver:[3,4.6],
+    viabK:0.004,tClock:1,doDec:2,chart:{lo:3,hi:9}},
+  liver:{id:'liver',name:'Liver (human hepatocytes)',liver:true,cons:0.084,o2:6.3,doT:2.1,warnLo:1.05,warnHi:3.15,crit:0.84,sLo:1.26,sSc:1.0,sHi:4.2,sHiSc:2.0,
+    ctlLo:1.3,ctlSc:0.3,ctlHi:3.4,ctlHiSc:0.3,sl:[1.5,9.0],o2drop:3.15,o2high:8.5,fpDrop:[2.7,3.3],fpHigh:[7.6,8.8],normBase:[46,58],normLoad:[0.9,1.1],overLoad:2.2,fpOver:[1.9,2.5],
+    viabK:0.0012,tClock:5,doDec:2,chart:{lo:0,hi:5}}
+};
+let TI=TISSUES.liver;
+const scenP=k=>{const p=Object.assign({},SCEN[k].p);if(k==='o2drop')p.o2=TI.o2drop;if(k==='o2high')p.o2=TI.o2high;if(k==='overgrowth')p.load=TI.overLoad;return p;};
+const CH=['q','T','pH','DO','P'];
+const CHN={q:'Flow',T:'Temperature',pH:'pH',DO:'Oxygen',P:'Pressure'};
+
+const CLASSES=[
+  {id:'normal',label:'Normal operation'},
+  {id:'lactate',label:'Lactate surge'},
+  {id:'overgrowth',label:'Cell overgrowth'},
+  {id:'o2drop',label:'Low O₂ supply'},
+  {id:'o2high',label:'O₂ oversupply'},
+  {id:'occlusion',label:'Channel occlusion'},
+  {id:'heater',label:'Heater drift'},
+  {id:'bubbles',label:'Air bubbles'}
+];
+const CLS_LABEL={};CLASSES.forEach(c=>CLS_LABEL[c.id]=c.label);
+const SCEN={
+  normal:{label:'Normal',note:'Healthy tissue and open channels. Everything should stay in range.',p:{}},
+  lactate:{label:'Lactate surge',note:'Cells release five times the usual acid. pH falls unless flow rises.',p:{acid:5}},
+  overgrowth:{label:'Cell overgrowth',note:'Metabolic load rises to 4.5×. Oxygen and pH both fall.',p:{load:4.5}},
+  o2drop:{label:'Low O₂ supply',note:'The supplied medium carries less oxygen. Flow can only partly correct this.',p:{o2:5.7}},
+  o2high:{label:'O₂ oversupply',note:'The supplied medium is over-oxygenated. Lowering flow brings oxygen back into range.',p:{o2:9.0}},
+  occlusion:{label:'Channel narrowing',note:'The top channel narrows. Its flow collapses, pressure climbs and flow shifts to the bottom channel.',p:{occl:65}},
+  heater:{label:'Heater drift',note:'The heater plate runs 4 °C hot. Flow cannot fix this, so the AI raises alerts.',p:{heat:4}},
+  bubbles:{label:'Bubble intrusion',note:'Air bubbles travel down the top channel and interrupt flow until they pass.',p:{bubble:true}}
+};
+const FEATS=[
+  {k:'ratio',n:'Delivered ÷ commanded flow',d:2},{k:'rsd',n:'Flow volatility',d:3},
+  {k:'T',n:'Temperature (°C)',d:1},{k:'dT',n:'Temperature trend (per 15 s)',d:2},
+  {k:'pH',n:'pH',d:2},{k:'dpH',n:'pH trend (per 15 s)',d:3},
+  {k:'DO',n:'Dissolved O₂ (mg/L)',d:2},{k:'dDO',n:'O₂ trend (per 15 s)',d:2},
+  {k:'P',n:'Pressure (kPa)',d:1},{k:'eff',n:'Pump effort (command ÷ baseline)',d:2}
+];
+
+function regress(arr,n){
+  const L=arr.length;if(L<n)return 0;
+  let sx=0,sy=0,sxy=0,sxx=0;
+  for(let i=0;i<n;i++){const y=arr[L-n+i];sx+=i;sy+=y;sxy+=i*y;sxx+=i*i;}
+  return (n*sxy-sx*sy)/(n*sxx-sx*sx);
+}
+
+/* ================= simulation: one self-contained instance per run ================= */
+function createSim(o){
+  o=o||{};
+  const sim={P:Object.assign({},NOMINAL,{o2:TI.o2},o.p||{}),ai:o.ai!==false,ml:o.ml||null,wantFeat:!!o.wantFeat,EV:[],evN:0,why:null,acc:0,nextS:1,t0:0,stats:null};
+  const P=sim.P;
+  const S=sim.S={t:0,cmd:P.base,q:P.base,T:37,pH:7.40,DO:TI.doT,occl:0,bub:false,bubS:0,purge:0,P:1.65,vol:0,f1:G1/G0,Rn:1,v1:0,v2:0,v3:0,shear:0,
+    viab:1,stress:0,oxy:1,metaAct:1,stab:1,meta:1,liv:{pO:0,zone:0.44,ocr:0,alb:0,urea:0,cyp:100,apap:0,steat:0.08,ldh:2,hif:0,fn:1}};
+  const H=sim.H={t:[],q:[],cmd:[],T:[],pH:[],DO:[],P:[],sc:[]};
+  const M=sim.M={q:P.base,T:37,pH:7.4,DO:TI.doT,P:1.65,cmd:P.base};
+  const A=sim.A={F:{q:P.base,T:37,pH:7.4,DO:TI.doT,P:1.65},I:0,cap:false,hold:false,limited:false,purgeCd:0,ratios:[],predCd:{T:0,pH:0,DO:0},
+    feat:null,sc:0,mlOn:false,mlUp:0,mlDn:0,mlCd:0,probs:null,cls:'normal',clsUp:0,top:'normal',topConf:0,
+    ctrlTxt:'Nominal. Flow is at baseline.',trk:{pH:[],T:[],DO:[],q:[]}};
+  const FL=sim.FL={bubble:{on:false,up:0,dn:0},occl:{on:false,up:0,dn:0},limit:{on:false,up:0,dn:0}};
+  const ST=sim.ST={};CH.forEach(c=>ST[c]={level:0,up:0,dn:0});
+  const FC=sim.FC={T:{eta:Infinity,slope:0},pH:{eta:Infinity,slope:0},DO:{eta:Infinity,slope:0}};
+
+  /* --- individual cells: sent by the user or shed by stressed tissue, tracked to the collector --- */
+  const newColl=()=>({injected:{healthy:0,stressed:0,dead:0},shed:{healthy:0,stressed:0,dead:0},causes:{}});
+  sim.cells=[];sim.cellId=0;sim.trackId=null;sim.tracked=null;sim.cellsOn=!!o.cells;sim.auto={on:false,period:5,ch:0,acc:0};
+  sim.shedAcc=0;sim.coll=newColl();sim.arrivals=[];sim.shedTotal=0;sim.injTotal=0;sim.collN=0;
+  const cellState=d=>d>=1?'dead':d>=0.35?'stressed':'healthy';
+  function stressNow(){
+    const sPH=Math.abs(S.pH-7.4)/0.3,sO=Math.max(0,TI.sLo-S.DO)/TI.sSc,sT=Math.abs(S.T-37)/3,sX=Math.max(0,S.DO-TI.sHi)/TI.sHiSc;
+    const st=clamp(Math.sqrt(sPH*sPH+sO*sO+sT*sT+sX*sX),0,1),m=Math.max(sPH,sO,sT,sX);
+    const cause=m===sPH?(S.pH<7.4?'low pH':'high pH'):m===sO?'low oxygen':m===sT?(S.T>37?'overheating':'cold'):'high oxygen';
+    return {st,cause};
+  }
+  function addCell(src,ch,s0,dmg0,cause){
+    if(sim.cells.length>=300)return null;
+    const c={id:++sim.cellId,src,ch,s:s0,zr:rnd()*1.6-0.8,yr:rnd(),dmg:dmg0||0,sens:0.85+rnd()*0.3,cause:cause||'',log:[]};
+    c.state=cellState(c.dmg);
+    c.log.push({t:S.t-sim.t0,state:c.state,msg:src==='shed'?`Detached from the tissue, already ${c.state}${c.cause?' ('+c.cause+')':''}`:`Entered the ${ch===0?'top':'bottom'} channel, ${c.state}`});
+    sim.cells.push(c);
+    if(src==='injected'){sim.injTotal++;sim.trackId=c.id;sim.tracked=null;}else sim.shedTotal++;
+    return c;
+  }
+  sim.inject=(n,ch)=>{for(let i=0;i<n;i++)addCell('injected',ch,-i*0.035,0,'');};
+  function stepCells(dt){
+    if(sim.auto.on){sim.auto.acc+=dt;if(sim.auto.acc>=sim.auto.period){sim.auto.acc=0;addCell('injected',sim.auto.ch,0,0,'');}}
+    const {st,cause}=stressNow();
+    if(sim.cellsOn){
+      sim.shedAcc+=(0.03+0.7*Math.max(0,st-0.25))*dt;
+      while(sim.shedAcc>=1){sim.shedAcc-=1;addCell('shed',0,0.05+rnd()*0.9,clamp(0.12+st*1.0+rnd()*0.2,0,1.3),st>0.3?cause:'');}
+    }
+    for(let i=sim.cells.length-1;i>=0;i--){
+      const c=sim.cells[i],top=c.ch===0,w=top?1-S.occl*trapS(Math.max(0,c.s)):1;
+      c.s+=(top?S.v1:S.v2)/w*dt/TOP.L;
+      if(c.state!=='dead'){
+        const x=st*c.sens;
+        if(x>0.3){c.dmg+=0.3*(x-0.3)/0.7*dt;c.cause=cause;}
+        else if(x<0.2)c.dmg=Math.max(0,c.dmg-0.1*dt);
+        const ns=cellState(c.dmg);
+        if(ns!==c.state){
+          const prev=c.state;c.state=ns;
+          const why=ns==='dead'?`Died from ${c.cause}`:ns==='stressed'?(prev==='healthy'?`Became stressed by ${c.cause||'the conditions'}`:'Recovering, now only stressed'):'Recovered to healthy';
+          c.log.push({t:S.t-sim.t0,state:ns,msg:`${why} (pH ${S.pH.toFixed(2)}, O₂ ${S.DO.toFixed(1)} mg/L, ${S.T.toFixed(1)} °C)`});
+          if(c.log.length>12)c.log.splice(1,1);
+        }
+      }
+      if(c.s>=1){
+        sim.coll[c.src][c.state]++;
+        if(c.state==='dead'&&c.cause)sim.coll.causes[c.cause]=(sim.coll.causes[c.cause]||0)+1;
+        c.log.push({t:S.t-sim.t0,state:c.state==='dead'?'dead':'collected',msg:`Reached the collector, ${c.state}`});
+        c.s=1;sim.collN++;if(sim.arrivals.length<400)sim.arrivals.push(c.state);
+        if(c.id===sim.trackId)sim.tracked=c;
+        sim.cells.splice(i,1);
+      }
+    }
+  }
+  const resetStats=()=>{sim.stats={n:0,ok:0,alerts:0,first:null,peak:0,aiN:0,minViab:1,worstPH:7.4,okHist:[]};};
+  resetStats();
+
+  /* --- physics: lumped two-channel hydraulics, first-order pH / O2 / temperature --- */
+  function step(dt){
+    S.occl+=(P.occl/100-S.occl)*Math.min(1,dt*0.15);
+    const h=hyd(S.occl);S.Rn=h.Rn;S.f1=h.f1;
+    if(P.bubble&&!S.bub&&rnd()<dt/14){S.bub=true;S.bubS=0;}
+    if(S.bub){S.bubS+=Math.max(S.cmd*S.f1,6)/60/TOP.h/TOP.L*dt;if(S.bubS>=1){S.bub=false;S.bubS=0;}}
+    if(S.purge>0)S.purge-=dt;
+    const bf=S.bub?0.1:1;
+    const qT=S.cmd/(1+0.6*(S.Rn-1))*bf;
+    S.q+=(qT-S.q)*Math.min(1,dt);
+    S.T+=((37+P.heat-0.012*(S.q-50))-S.T)*Math.min(1,dt/20);
+    S.meta=P.load*Math.pow(2,(S.T-37)/10);
+    S.pH+=(-PROD*P.acid*S.meta+KK*S.q*(PHIN-S.pH))*dt;
+    S.DO+=(KK*S.q*(P.o2-S.DO)-TI.cons*S.meta)*dt;
+    S.pH=clamp(S.pH,6.4,7.9);S.DO=clamp(S.DO,0.2,10);
+    S.P=0.4+0.025*S.cmd*S.Rn+(S.bub?1:0);
+    const Q1=S.q*S.f1,Q2=S.q-Q1;
+    S.v1=Q1/60/(TOP.w*TOP.h);S.v2=Q2/60/(BOT.w*BOT.h);S.v3=S.v1/(1-S.occl);
+    S.shear=6*MU*(Q1/60*1e-9)/(TOP.w*1e-3*Math.pow(TOP.h*1e-3,2))/(1-S.occl);
+    S.vol+=S.q*dt/60;
+  }
+
+  /* --- liver readings: literature-anchored functions of pO2, temperature and pH (see the parameter sheet) --- */
+  const sig=(x,h,n)=>1/(1+Math.pow(h/Math.max(x,0.01),n));
+  const Z0=0.44;
+  function liverBio(){
+    const L=S.liv,pO=S.DO/MG;
+    const hypo=sig(pO,10,2.5),hyper=1/(1+Math.exp(-(pO-110)/18));
+    const tF=Math.exp(-Math.pow((S.T-37)/2.5,2)),phF=Math.exp(-Math.pow((S.pH-7.4)/0.3,2));
+    const fn=S.viab*hypo*(1-0.4*hyper)*tF*phF,z=clamp((70-pO)/45,0,1);
+    L.pO=pO;L.zone=z;L.fn=fn;
+    L.ocr=0.30*S.meta*pO/(pO+4)*S.viab;
+    L.alb=37*fn;
+    L.urea=70*fn*(1-0.35*z)/(1-0.35*Z0);
+    L.cyp=100*fn*(0.7+0.3*z)/(0.7+0.3*Z0);
+    L.apap=100*S.viab*tF*(0.35+0.65*z)*hypo;
+    const tgt=clamp(0.08+0.55*clamp((40-pO)/30,0,1)+0.15*(1-phF)+0.15*hyper,0,1);
+    L.steat+=(tgt-L.steat)*0.02;
+    L.ldh=2+40*S.stress*S.stress+80*(1-S.viab);
+    L.hif=100*(1-sig(pO,25,3));
+  }
+  /* --- simulated biological indicators (not measured biology) --- */
+  function bio(){
+    S.stress=stressNow().st;
+    S.oxy=clamp(S.DO/TI.doT,0,1);
+    S.metaAct=S.meta*clamp((S.DO-0.15*TI.doT)/(0.45*TI.doT),0,1);
+    if(S.stress>0.5)S.viab=Math.max(0,S.viab-TI.viabK*(S.stress-0.5)/0.5);
+    else if(S.stress<0.3)S.viab=Math.min(1,S.viab+0.002);
+    if(TI.liver)liverBio();
+    const k=A.trk;k.pH.push(S.pH);k.T.push(S.T);k.DO.push(S.DO);k.q.push(S.q);
+    for(const x in k)if(k[x].length>30)k[x].shift();
+    const sd=a=>{const m=a.reduce((p,c)=>p+c,0)/a.length;return Math.sqrt(a.reduce((p,c)=>p+(c-m)*(c-m),0)/a.length);};
+    if(k.pH.length>=10){
+      const v=(sd(k.pH)/0.05+sd(k.T)/0.5+sd(k.DO)/0.5+sd(k.q)/10)/4;
+      S.stab=1-clamp(v,0,1);
+    }
+  }
+  sim.tissue=()=>S.viab>=0.9?'Healthy':S.viab>=0.7?'Stressed':S.viab>=0.4?'Injured':'Severe damage';
+
+  /* --- explanations --- */
+  function topDev(f){
+    if(!sim.ml)return [];
+    return sim.ml.featZ(f).map((z,i)=>({i,z})).sort((a,b)=>Math.abs(b.z)-Math.abs(a.z)).slice(0,3).filter(x=>Math.abs(x.z)>2);
+  }
+  function buildWhy(title,src,trigger){
+    const F=A.F,ev=[],ml=[];
+    ev.push(`pH ${F.pH.toFixed(2)} (normal 7.30–7.50) · O₂ ${F.DO.toFixed(2)} mg/L${TI.liver?' ('+(F.DO/MG).toFixed(0)+' mmHg)':''} (${TI.warnLo}–${TI.warnHi}) · ${F.T.toFixed(1)} °C (36–38)`);
+    ev.push(`Flow ${F.q.toFixed(0)} of ${S.cmd.toFixed(0)} µL/min delivered · pressure ${F.P.toFixed(1)} kPa (warn 5.0)`);
+    if(sim.ml&&A.feat){
+      ml.push(`Isolation Forest score ${A.sc.toFixed(2)} against an alert threshold of ${sim.ml.thr.toFixed(2)}.`);
+      const td=topDev(A.feat);
+      if(td.length)ml.push('Furthest from the normal baseline: '+td.map(x=>`${FEATS[x.i].n} (${x.z>0?'+':'−'}${Math.abs(x.z).toFixed(1)}σ)`).join(', ')+'.');
+      if(A.probs)ml.push(`Random Forest leans toward “${CLS_LABEL[A.top]}” at ${Math.round(A.topConf*100)}% confidence.`);
+    }
+    return {t:S.t-sim.t0,title,src,trigger,ev,ml,act:A.ctrlTxt};
+  }
+  function logEv(sev,ch,msg,src,trigger){
+    sim.EV.unshift({t:S.t-sim.t0,sev,ch,msg,src,trig:trigger||''});if(sim.EV.length>80)sim.EV.pop();sim.evN++;
+    if(sev==='warn'||sev==='crit'){sim.stats.alerts++;if(sim.stats.first==null)sim.stats.first=S.t-sim.t0;}
+    if(sev!=='ok'&&src!=='sim')sim.why=buildWhy(msg,src,trigger||'');
+  }
+  sim.log=(sev,msg)=>logEv(sev,'sim',msg,'sim');
+
+  /* --- rule layer (safety system, always active) --- */
+  const lvT=v=>{const d=Math.abs(v-37);return d>2?2:d>1?1:0;};
+  const lvPH=v=>v<7.2||v>7.6?2:(v<7.3||v>7.5?1:0);
+  const lvDO=v=>v<TI.crit?2:(v<TI.warnLo||v>TI.warnHi?1:0);
+  const lvQ=(q,c)=>c<12?0:(q/c<0.6?2:q/c<0.8?1:0);
+  const lvP=v=>v>7?2:v>5?1:0;
+  function setLevel(ch,lv,msgs,trig){
+    const s=ST[ch];
+    if(lv>s.level){s.dn=0;if(++s.up>=2){s.level=lv;s.up=0;logEv(lv===2?'crit':'warn',ch,msgs[lv],'rule',trig);}}
+    else if(lv<s.level){s.up=0;if(++s.dn>=4){s.level=lv;s.dn=0;logEv(lv===0?'ok':'warn',ch,lv===0?msgs.ok:msgs[lv],'rule',trig);}}
+    else{s.up=0;s.dn=0;}
+  }
+  function setFlag(k,cond,sev,ch,onMsg,offMsg,trig){
+    const f=FL[k];
+    if(cond){f.dn=0;if(!f.on&&++f.up>=2){f.on=true;logEv(sev,ch,onMsg,'rule',trig);}}
+    else{f.up=0;if(f.on&&++f.dn>=4){f.on=false;if(offMsg)logEv('ok',ch,offMsg,'rule');}}
+  }
+  function features(){
+    const F=A.F,rr=A.ratios,nr=rr.length,r3=rr.slice(-3).reduce((a,b)=>a+b,0)/Math.min(3,nr);
+    const r8=rr.slice(-8),m8=r8.reduce((a,b)=>a+b,0)/r8.length,sd8=Math.sqrt(r8.reduce((a,b)=>a+(b-m8)*(b-m8),0)/r8.length);
+    return [r3,sd8,F.T,regress(H.T,15)*15,F.pH,regress(H.pH,15)*15,F.DO,regress(H.DO,15)*15,F.P,M.cmd/Math.max(1,P.base)];
+  }
+  function analyze(m){
+    const F=A.F;for(const k of CH)F[k]+=0.35*(m[k]-F[k]);
+    const r=m.q/Math.max(1,m.cmd);A.ratios.push(r);if(A.ratios.length>12)A.ratios.shift();
+    setLevel('T',lvT(F.T),{ok:'Temperature back in range',1:`Temperature ${F.T.toFixed(1)} °C is ${F.T>37?'above':'below'} the 36–38 °C range`,2:`Temperature critical at ${F.T.toFixed(1)} °C. Flow cannot correct this, check the heater`},'Temperature outside 36–38 °C (warn) or 35–39 °C (critical).');
+    setLevel('pH',lvPH(F.pH),{ok:'pH back in range',1:`pH ${F.pH.toFixed(2)} is ${F.pH<7.4?'acidic':'alkaline'}, outside 7.30–7.50`,2:`pH critical at ${F.pH.toFixed(2)}`},'pH outside 7.30–7.50 (warn) or 7.20–7.60 (critical).');
+    setLevel('DO',lvDO(F.DO),{ok:'Dissolved oxygen back in range',1:`Dissolved oxygen ${F.DO.toFixed(2)} mg/L is outside ${TI.warnLo}–${TI.warnHi}`,2:`Dissolved oxygen critical at ${F.DO.toFixed(2)} mg/L`},`Oxygen outside ${TI.warnLo}–${TI.warnHi} mg/L (warn) or below ${TI.crit} mg/L (critical).`);
+    setLevel('q',lvQ(F.q,m.cmd),{ok:'Delivered flow matches command',1:`Flow deficit: ${F.q.toFixed(0)} of ${m.cmd.toFixed(0)} µL/min delivered`,2:`Severe flow deficit: ${F.q.toFixed(0)} of ${m.cmd.toFixed(0)} µL/min delivered`},'Delivered flow below 80% (warn) or 60% (critical) of the command.');
+    setLevel('P',lvP(F.P),{ok:'Pressure back below its warning level',1:`Channel pressure ${F.P.toFixed(1)} kPa is above 5.0`,2:`Channel pressure critical at ${F.P.toFixed(1)} kPa`},'Pressure above 5 kPa (warn) or 7 kPa (critical).');
+    const n=A.ratios.length,last3=A.ratios.slice(-3),mean=A.ratios.reduce((a,b)=>a+b,0)/n;
+    const sd=Math.sqrt(A.ratios.reduce((a,b)=>a+(b-mean)*(b-mean),0)/n);
+    const bub=n>=8&&m.cmd>15&&Math.min(...last3)<0.5&&Math.max(...A.ratios)>0.8;
+    const occ=n>=8&&!bub&&A.ratios.slice(-8).every(x=>x>0.1&&x<0.85)&&sd<0.1;
+    setFlag('bubble',bub,'warn','flow','Air bubble suspected: flow dropped sharply and recovered','Bubble cleared','Flow fell below 50% of command within seconds and had been above 80% a moment earlier. Slow drifts do not match this pattern.');
+    setFlag('occl',occ,'crit','flow','Channel narrowing suspected: delivered flow is steadily below command','Narrowing no longer detected','Delivered flow has stayed between 10% and 85% of command with little variation, and pressure per unit flow is higher than normal.');
+    // trend forecast
+    const defs={T:{up:38,dn:36,sig:0.2,arr:H.T},pH:{up:7.5,dn:7.3,sig:0.02,arr:H.pH},DO:{up:TI.warnHi,dn:TI.warnLo,sig:0.15*TI.doT/6.5,arr:H.DO}};
+    for(const c of ['T','pH','DO']){
+      const d=defs[c],slope=regress(d.arr,30),f=FC[c];f.slope=slope;f.eta=Infinity;
+      if(A.predCd[c]>0)A.predCd[c]--;
+      if(Math.abs(slope*30)>d.sig&&ST[c].level===0){
+        const thr=slope>0?d.up:d.dn,eta=(thr-F[c])/slope;
+        if(eta>0&&eta<=120){f.eta=eta;
+          if(eta<60&&A.predCd[c]===0){A.predCd[c]=45;
+            const nm={T:'Temperature',pH:'pH',DO:'Oxygen'}[c];
+            logEv('info',c,`Forecast: ${nm} reaches ${c==='pH'?thr.toFixed(2):c==='T'?thr.toFixed(1)+' °C':thr.toFixed(TI.doDec)+' mg/L'} in about ${Math.round(eta)} s`,'forecast',`A straight-line fit to the last 30 s predicts a breach of the ${c==='pH'?thr.toFixed(2):thr} limit.`);}
+        }
+      }
+    }
+    // machine-learning layer (complements the rules, never replaces them)
+    if((sim.ml||sim.wantFeat)&&n>=8&&H.t.length>=20)A.feat=features();
+    if(sim.ml&&A.feat){
+      const sc=sim.ml.iso.score(A.feat);A.sc=A.sc?A.sc+0.4*(sc-A.sc):sc;
+      const thr=sim.ml.thr;
+      if(A.sc>thr){A.mlDn=0;
+        if(++A.mlUp>=3&&!A.mlOn){A.mlOn=true;
+          if(A.mlCd===0){A.mlCd=20;const td=topDev(A.feat);
+            logEv('info','ml','Isolation Forest: unusual operating pattern'+(td.length?' ('+td.map(x=>FEATS[x.i].n.replace(/ \(.*\)/,'')).join(', ')+')':''),'ml','The combined readings sit far from the learned normal baseline, even if no single limit is crossed yet.');}}}
+      else if(A.sc<thr*0.97){A.mlUp=0;if(++A.mlDn>=5&&A.mlOn){A.mlOn=false;logEv('ok','ml','Isolation Forest: pattern is back inside the normal baseline','ml');}}
+      else A.mlUp=0;
+      if(A.mlCd>0)A.mlCd--;
+      const p=sim.ml.rf.predict(A.feat);
+      A.probs=A.probs?A.probs.map((x,i)=>x+0.5*(p[i]-x)):p;
+      let bi=0;for(let i=1;i<A.probs.length;i++)if(A.probs[i]>A.probs[bi])bi=i;
+      A.top=CLASSES[bi].id;A.topConf=A.probs[bi];
+      const anyRule=CH.some(c=>ST[c].level>0)||FL.bubble.on||FL.occl.on;
+      const want=(A.top!=='normal'&&A.topConf>0.55&&(A.mlOn||anyRule||A.topConf>0.85))?A.top:'normal';
+      if(want!==A.cls){
+        if(++A.clsUp>=4){A.cls=want;A.clsUp=0;
+          logEv(want==='normal'?'ok':'info','ml',want==='normal'?'Random Forest: back to normal operation':`Random Forest classifies this as ${CLS_LABEL[want].toLowerCase()} (${Math.round(A.topConf*100)}% confidence)`,'ml','The classifier was trained on simulated fault episodes. It only labels a fault when the anomaly detector or a rule agrees something is wrong.');}
+      }else A.clsUp=0;
+    }
+  }
+
+  /* --- feedback control of the virtual pump --- */
+  function control(){
+    const F=A.F,eph=(7.36-F.pH)/0.06,edo=(TI.ctlLo-F.DO)/TI.ctlSc,e=Math.max(eph,edo,0);
+    const eh=Math.max((F.pH-7.48)/0.05,(F.DO-TI.ctlHi)/TI.ctlHiSc,0);
+    A.I=e>0?clamp(A.I+5*e,0,100):A.I*0.96;
+    const ff=(FC.pH.eta<40||FC.DO.eta<40)?12:0;
+    let want=P.base+40*e+A.I+ff,reason='';
+    if(e===0&&eh>0){want=P.base-50*Math.min(eh,1.5);A.I=0;reason='high';}
+    A.cap=false;A.hold=false;
+    if(F.P>4.9){want=Math.min(want,S.cmd*0.95);A.cap=true;}
+    else if(F.P>4.5){want=Math.min(want,S.cmd);A.hold=true;}
+    want=clamp(want,8,140);
+    A.limited=!A.cap&&want>=139.5&&e>0.3;
+    setFlag('limit',A.limited||(A.cap&&e>0.3),'warn','pump',A.cap?'Pressure limit is holding flow below what the tissue needs':'Pump at maximum flow and readings still out of range','Pump back within its limits','Raising flow is the only correction this controller has. It is blocked by the pressure ceiling (4.9 kPa) or the 140 µL/min pump limit. A different intervention is needed.');
+    let cmd=S.cmd+clamp(want-S.cmd,-10,10);
+    if(A.purgeCd>0)A.purgeCd--;
+    if(FL.bubble.on&&A.purgeCd===0&&S.bub){S.purge=4;A.purgeCd=30;logEv('info','pump','Purge pulse started to clear the bubble','control','A short high-flow pulse (up to 130 µL/min) pushes the bubble out faster.');}
+    if(S.purge>0)cmd=Math.max(cmd,130);
+    const prev=S.cmd;S.cmd=cmd;
+    let txt;
+    if(S.purge>0)txt='Purging a bubble with a short high-flow pulse.';
+    else if(A.cap)txt='Pressure limit is holding flow down. Tissue needs may not be met.';
+    else if(A.limited)txt='Pump at its flow limit and cannot fully compensate.';
+    else if(reason==='high'&&cmd<P.base-4)txt=`Lowering flow from ${P.base} to ${cmd.toFixed(0)} µL/min to bring a high reading back down.`;
+    else if(FL.occl.on)txt=`Narrowing suspected. Compensating at ${cmd.toFixed(0)} µL/min.`;
+    else if(cmd>P.base+4)txt=`Compensating for low pH or oxygen. Flow raised from ${P.base} to ${cmd.toFixed(0)} µL/min.`;
+    else txt='Nominal. Flow is at baseline.';
+    if(txt!==A.ctrlTxt&&Math.abs(cmd-prev)>=4&&Math.abs(cmd-P.base)>=8&&A.lastAct!==txt){A.lastAct=txt;
+      logEv('info','pump',txt,'control',`pH error ${Math.max(eph,0).toFixed(2)}, oxygen error ${Math.max(edo,0).toFixed(2)}, pressure ${F.P.toFixed(1)} kPa. Command = baseline + proportional term + integral term (${A.I.toFixed(0)}).`);}
+    A.ctrlTxt=txt;
+  }
+
+  /* --- once-per-second sampling --- */
+  function sample(){
+    M.q=Math.max(0,S.q+gauss()*0.8);M.T=S.T+gauss()*0.05;M.pH=S.pH+gauss()*0.007;M.DO=S.DO+gauss()*0.04;M.P=Math.max(0,S.P+gauss()*0.04);M.cmd=S.cmd;
+    H.t.push(S.t);for(const k of ['q','T','pH','DO','P','cmd'])H[k].push(M[k]);
+    bio();
+    analyze(M);
+    H.sc.push(A.sc);
+    if(H.t.length>700)for(const k in H)H[k].shift();
+    if(sim.ai)control();else{S.cmd=P.base;A.cap=A.hold=A.limited=false;A.ctrlTxt='Manual mode. Pump holds the baseline flow while the AI keeps monitoring.';}
+    const st=sim.stats;st.n++;
+    const ok=CH.every(c=>ST[c].level===0);if(ok)st.ok++;
+    st.okHist.push(ok);if(st.okHist.length>400)st.okHist.shift();
+    st.peak=Math.max(st.peak,S.cmd);if(sim.ai)st.aiN++;
+    st.minViab=Math.min(st.minViab,S.viab);
+    if(Math.abs(S.pH-7.4)>Math.abs(st.worstPH-7.4))st.worstPH=S.pH;
+  }
+  function tick(dt){step(dt);if(sim.cells.length||sim.cellsOn||sim.auto.on)stepCells(dt);S.t+=dt;if(S.t>=sim.nextS-1e-9){sample();sim.nextS+=1;}}
+  sim.advance=dt=>{sim.acc+=dt;let g=0;while(sim.acc>=DT&&g++<800){tick(DT);sim.acc-=DT;}};
+  sim.run=sec=>{const n=Math.round(sec/DT);for(let i=0;i<n;i++)tick(DT);};
+  sim.warm=sec=>{sim.run(sec);sim.t0=S.t;sim.nextS=Math.floor(S.t)+1;sim.EV=[];sim.evN++;sim.why=null;resetStats();
+    sim.cells=[];sim.coll=newColl();sim.arrivals=[];sim.shedTotal=0;sim.injTotal=0;sim.collN=0;sim.trackId=null;sim.tracked=null;sim.shedAcc=0;sim.auto.acc=0;
+    A.mlOn=false;A.mlUp=A.mlDn=0;A.mlCd=0;A.cls='normal';A.clsUp=0;A.predCd={T:0,pH:0,DO:0};};
+  sim.recovered=()=>{const h=sim.stats.okHist;return h.length>=30&&h.slice(-30).every(Boolean);};
+  return sim;
+}
+/* ================= machine learning: Isolation Forest and Random Forest, written from scratch ================= */
+const cFn=n=>n<=1?0:n===2?1:2*(Math.log(n-1)+0.5772156649)-2*(n-1)/n;
+function buildIso(data,nT,psi,r){
+  const n=data.length,d=data[0].length,hl=Math.ceil(Math.log2(psi)),trees=[];
+  function grow(rows,dep){
+    if(dep>=hl||rows.length<=1)return {s:rows.length};
+    for(let tries=0;tries<d*2;tries++){
+      const f=Math.floor(r()*d);let mn=Infinity,mx=-Infinity;
+      for(const x of rows){const v=x[f];if(v<mn)mn=v;if(v>mx)mx=v;}
+      if(mx-mn<1e-9)continue;
+      const sp=mn+r()*(mx-mn),L=[],R=[];
+      for(const x of rows)(x[f]<sp?L:R).push(x);
+      return {f,sp,l:grow(L,dep+1),r:grow(R,dep+1)};
+    }
+    return {s:rows.length};
+  }
+  for(let t=0;t<nT;t++){const sub=[];for(let i=0;i<Math.min(psi,n);i++)sub.push(data[Math.floor(r()*n)]);trees.push(grow(sub,0));}
+  const path=(x,nd,dep)=>nd.s!==undefined?dep+cFn(nd.s):path(x,x[nd.f]<nd.sp?nd.l:nd.r,dep+1);
+  const psiE=Math.min(psi,n);
+  return {trees,score(x){let s=0;for(const t of trees)s+=path(x,t,0);return Math.pow(2,-(s/trees.length)/cFn(psiE));}};
+}
+function buildRF(X,y,nC,nT,maxD,r){
+  const n=X.length,d=X[0].length,mtry=5;
+  const gini=(c,tot)=>{let g=1;for(const k of c){const p=k/tot;g-=p*p;}return g;};
+  const dist=(rows,c)=>({p:c.map(v=>v/rows.length)});
+  function grow(rows,dep){
+    const c=new Array(nC).fill(0);for(const i of rows)c[y[i]]++;
+    if(dep>=maxD||rows.length<6||c.some(v=>v===rows.length))return dist(rows,c);
+    let best=null,bg=gini(c,rows.length)*rows.length;
+    for(let m=0;m<mtry;m++){
+      const f=Math.floor(r()*d);
+      for(let k=0;k<8;k++){
+        const th=X[rows[Math.floor(r()*rows.length)]][f];
+        const cl=new Array(nC).fill(0),cr=new Array(nC).fill(0);let nl=0;
+        for(const i of rows){if(X[i][f]<th){cl[y[i]]++;nl++;}else cr[y[i]]++;}
+        const nr=rows.length-nl;if(nl<2||nr<2)continue;
+        const g=gini(cl,nl)*nl+gini(cr,nr)*nr;
+        if(g<bg){bg=g;best={f,th};}
+      }
+    }
+    if(!best)return dist(rows,c);
+    const L=[],R=[];for(const i of rows)(X[i][best.f]<best.th?L:R).push(i);
+    return {f:best.f,th:best.th,l:grow(L,dep+1),r:grow(R,dep+1)};
+  }
+  const trees=[];
+  for(let t=0;t<nT;t++){const rows=[];for(let i=0;i<n;i++)rows.push(Math.floor(r()*n));trees.push(grow(rows,0));}
+  return {trees,predict(x){
+    const p=new Array(nC).fill(0);
+    for(const t of trees){let nd=t;while(!nd.p)nd=x[nd.f]<nd.th?nd.l:nd.r;for(let i=0;i<nC;i++)p[i]+=nd.p[i];}
+    return p.map(v=>v/trees.length);}};
+}
+const quant=(arr,q)=>{const s=arr.slice().sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.max(0,Math.floor(q*(s.length-1))))];};
+
+/* ================= training data: simulated episodes ================= */
+function faultParams(id,r){
+  switch(id){
+    case 'lactate':return {acid:3.5+r()*2};
+    case 'overgrowth':return {load:TI.fpOver[0]+r()*(TI.fpOver[1]-TI.fpOver[0])};
+    case 'o2drop':return {o2:TI.fpDrop[0]+r()*(TI.fpDrop[1]-TI.fpDrop[0])};
+    case 'o2high':return {o2:TI.fpHigh[0]+r()*(TI.fpHigh[1]-TI.fpHigh[0])};
+    case 'occlusion':return {occl:50+r()*30};
+    case 'heater':return {heat:(r()<0.5?-1:1)*(2.5+r()*2.5)};
+    case 'bubbles':return {bubble:true};
+    default:return {};
+  }
+}
+/* runs one headless episode and returns feature vectors sampled after the fault has had 25 s to show */
+function episode(cls,seed,ai){
+  const old=rnd;rnd=mulberry(seed);
+  try{
+    const r=rnd,nb=TI.normBase,base=cls==='normal'?nb[0]+r()*(nb[1]-nb[0]):nb[0]+5+r()*(nb[1]-nb[0]-5)*(TI.liver?1:0.75),load=TI.normLoad[0]+r()*(TI.normLoad[1]-TI.normLoad[0]);
+    const sim=createSim({p:{base:Math.round(base),load},ai,wantFeat:true});
+    sim.warm(60);
+    Object.assign(sim.P,faultParams(cls,r));
+    const out=[];
+    for(let s=1;s<=120;s++){sim.run(1);if(s>=25&&s%2===0&&sim.A.feat)out.push(sim.A.feat.slice());}
+    return out;
+  }finally{rnd=old;}
+}
+function trainModels(){
+  const t0=performance.now();
+  const normalX=[],X=[],y=[];
+  for(let i=0;i<24;i++){const f=episode('normal',100+i,i%4!==0);for(const v of f){normalX.push(v);X.push(v);y.push(0);}}
+  for(let c=1;c<CLASSES.length;c++)for(let i=0;i<8;i++){const f=episode(CLASSES[c].id,1000*c+i,i%2===0);for(const v of f){X.push(v);y.push(c);}}
+  const r=mulberry(42);
+  const iso=buildIso(normalX,100,256,r);
+  const trainScores=normalX.map(x=>iso.score(x));
+  const thr=quant(trainScores,0.99)+0.005;
+  const rf=buildRF(X,y,CLASSES.length,60,9,r);
+  // normal baseline statistics
+  const d=FEATS.length,mean=[],sd=[],lo=[],hi=[];
+  for(let j=0;j<d;j++){const col=normalX.map(x=>x[j]),m=col.reduce((a,b)=>a+b,0)/col.length;
+    mean.push(m);sd.push(Math.max(1e-6,Math.sqrt(col.reduce((a,b)=>a+(b-m)*(b-m),0)/col.length)));lo.push(quant(col,0.01));hi.push(quant(col,0.99));}
+  // held-out evaluation on episodes the models never saw
+  let rfOk=0,rfN=0,fault=0,faultFlag=0,norm=0,normFlag=0;const perCls=[];
+  for(let c=0;c<CLASSES.length;c++){let ok=0,n=0;
+    for(let i=0;i<3;i++){const f=episode(CLASSES[c].id,90000+c*10+i,i!==1);
+      for(const v of f){const p=rf.predict(v);let bi=0;for(let k=1;k<p.length;k++)if(p[k]>p[bi])bi=k;
+        n++;if(bi===c)ok++;const flag=iso.score(v)>thr;if(c===0){norm++;if(flag)normFlag++;}else{fault++;if(flag)faultFlag++;}}}
+    perCls.push(n?ok/n:0);rfOk+=ok;rfN+=n;}
+  return {iso,rf,thr,mean,sd,lo,hi,
+    featZ:f=>f.map((v,j)=>(v-mean[j])/sd[j]),
+    eval:{rfAcc:rfOk/rfN,perCls,faultRate:faultFlag/Math.max(1,fault),fpRate:normFlag/Math.max(1,norm),nTrain:X.length,nNormal:normalX.length,ms:Math.round(performance.now()-t0)}};
+}
+/* ================= scenario comparison (headless runs, seeded) ================= */
+const BENCH={rows:null,running:false};
+function benchOne(key,ai,reps){
+  const old=rnd,out={inr:0,pH:0,viab:0,rec:0,first:0,nf:0};
+  try{
+    for(let i=0;i<reps;i++){
+      rnd=mulberry(5000+i*17+(ai?1:0));
+      const sim=createSim({p:{},ai});sim.warm(60);Object.assign(sim.P,scenP(key));sim.run(180);
+      const s=sim.stats;out.inr+=s.ok/s.n;out.pH+=s.worstPH;out.viab+=s.minViab;out.rec+=sim.recovered()?1:0;
+      if(s.first!=null){out.first+=s.first;out.nf++;}
+    }
+  }finally{rnd=old;}
+  return {inr:out.inr/reps,pH:out.pH/reps,viab:out.viab/reps,rec:out.rec,reps,first:out.nf?out.first/out.nf:null};
+}
+function runBench(onProgress,onDone){
+  BENCH.running=true;BENCH.rows=[];
+  const keys=Object.keys(SCEN);let i=0;
+  (function next(){
+    if(i>=keys.length){BENCH.running=false;onDone();return;}
+    const k=keys[i++];
+    BENCH.rows.push({key:k,label:SCEN[k].label,off:benchOne(k,false,3),on:benchOne(k,true,3)});
+    onProgress(i,keys.length);
+    setTimeout(next,0);
+  })();
+}
+
+/* ================= run history ================= */
+let runs=[];
+try{const s=localStorage.getItem('ooc-runs-v2');if(s)runs=JSON.parse(s)||[];}catch(e){runs=[];}
+function saveRun(sim,name){
+  const st=sim.stats;if(!st||st.n<10)return;
+  runs.unshift({name,dur:st.n,tir:st.ok/st.n,alerts:st.alerts,first:st.first,viab:st.minViab,ai:st.aiN/st.n,at:Date.now()});
+  runs=runs.slice(0,20);
+  try{localStorage.setItem('ooc-runs-v2',JSON.stringify(runs));}catch(e){}
+}
+/* ================= 3D virtual chip (three.js, custom orbit controls) ================= */
+function makeViewer(){
+  const host=$('v3d'),labelsEl=$('v3dLabels'),wrap=$('v3dWrap');
+  if(!window.THREE){host.innerHTML='<div class="nowebgl">The 3D library could not load, so the chip is not shown. Every other panel still works.</div>';return null;}
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});}
+  catch(e){host.innerHTML='<div class="nowebgl">This browser cannot create a WebGL view, so the 3D chip is not shown. Every other panel still works.</div>';return null;}
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+  host.appendChild(renderer.domElement);
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(40,1,0.1,200);
+  scene.add(new THREE.HemisphereLight(0xffffff,0xb9c6cb,1.0));
+  const dl=new THREE.DirectionalLight(0xffffff,0.85);dl.position.set(6,10,8);scene.add(dl);
+  const dl2=new THREE.DirectionalLight(0xdff3ff,0.4);dl2.position.set(-8,4,6);scene.add(dl2);
+  const dl3=new THREE.DirectionalLight(0xffffff,0.4);dl3.position.set(0,6,-8);scene.add(dl3);
+  const chip=new THREE.Group();scene.add(chip);
+
+  /* studio-style reflection map so glass and chrome pick up soft highlights */
+  const envTex=(()=>{const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');
+    const gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#ffffff');gr.addColorStop(0.45,'#e8eef0');gr.addColorStop(0.5,'#9aa8ae');gr.addColorStop(1,'#dfe6e8');
+    g.fillStyle=gr;g.fillRect(0,0,512,256);g.fillStyle='rgba(255,255,255,.95)';for(const x of [60,190,330,450])g.fillRect(x,40,50,60);
+    g.fillStyle='rgba(60,80,90,.55)';for(const x of [120,270,400])g.fillRect(x,110,30,50);
+    const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;return t;})();
+  const glassMat=(op,ds)=>new THREE.MeshPhongMaterial({color:0xd6eef2,transparent:true,opacity:op,shininess:120,specular:0xffffff,depthWrite:false,envMap:envTex,reflectivity:0.22,combine:THREE.AddOperation,side:ds?THREE.DoubleSide:THREE.FrontSide});
+  const chromeMat=()=>new THREE.MeshStandardMaterial({color:0xeef3f5,metalness:1,roughness:0.14,envMap:envTex});
+  const edgeMat=new THREE.LineBasicMaterial({color:0x6aa4b0,transparent:true,opacity:0.55});
+  const fluidMat=op=>new THREE.MeshPhongMaterial({color:0x5fc9c9,transparent:true,opacity:op||0.45,shininess:90,specular:0xffffff,depthWrite:false});
+  function box(w,h,d,x,y,z,mat,edges,order){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);if(order)m.renderOrder=order;chip.add(m);
+    if(edges){const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),edgeMat);e.position.copy(m.position);chip.add(e);}
+    return m;
+  }
+  /* silver base plate and feet (also the heater plate) */
+  const heater=box(10.2,0.2,3.0,0,-1.3,0,chromeMat(),false,0);
+  /* layers, top to bottom */
+  box(8.2,0.3,2.5,0,0.65,0,glassMat(0.14),true,4);                          // 1 upper glass layer
+  const fluidTop=box(7.6,0.5,2.0,0,0.25,0,fluidMat(0.42),false,2);          // 2 top (apical) channel
+  const fluidBot=box(7.6,0.35,1.8,0,-0.625,0,fluidMat(0.5),false,2);        // 6 bottom (vascular) channel
+  box(7.2,0.3,2.0,0,-0.25,0,new THREE.MeshPhongMaterial({color:0xa86a5e,transparent:true,opacity:0.6,depthWrite:false}),true,2);    // 4 tissue chamber (stroma)
+  box(7.4,0.05,2.1,0,-0.425,0,new THREE.MeshPhongMaterial({color:0xffffff,transparent:true,opacity:0.55,depthWrite:false}),false,2); // 5 porous membrane
+  box(8.2,0.28,2.5,0,-0.97,0,glassMat(0.14),true,4);                        // 7 lower glass layer
+  box(8.2,1.3,0.3,0,-0.15,-1.15,glassMat(0.22),true,4);                     // back wall
+  box(8.2,1.3,0.3,0,-0.15,1.15,glassMat(0.08),true,4);                      // front wall, very clear
+  for(const sx of [4.0,-4.0])box(0.2,1.3,2.0,sx,-0.15,0,glassMat(0.2),true,4);
+
+  /* cells */
+  const dummy=new THREE.Object3D(),sph=new THREE.SphereGeometry(1,14,10),sr=mulberry(11);
+  const epiN=35*8,epi=new THREE.InstancedMesh(sph,new THREE.MeshPhongMaterial({color:0xffffff,shininess:80,specular:0x888888}),epiN),epiX=[];
+  for(let i=0;i<epiN;i++){const ix=i%35,iz=Math.floor(i/35),x=-3.4+ix*0.2+(iz%2)*0.05,z=-0.77+iz*0.22;
+    dummy.position.set(x,-0.02,z);dummy.scale.set(0.1,0.17,0.1);dummy.updateMatrix();epi.setMatrixAt(i,dummy.matrix);epiX.push(x);epi.setColorAt(i,new THREE.Color(1,1,1));}
+  chip.add(epi);
+  const domeN=260,dome=new THREE.InstancedMesh(sph,new THREE.MeshPhongMaterial({color:0xffffff,transparent:true,opacity:0.3,shininess:140,specular:0xffffff,depthWrite:false}),domeN);
+  for(let i=0;i<domeN;i++){dummy.position.set(-3.4+sr()*6.8,0.14+sr()*0.07,-0.85+sr()*1.7);const r=0.07+sr()*0.04;dummy.scale.set(r,r,r);dummy.updateMatrix();dome.setMatrixAt(i,dummy.matrix);}
+  dome.renderOrder=3;chip.add(dome);
+  const stN=44,st=new THREE.InstancedMesh(sph,new THREE.MeshPhongMaterial({color:0xffffff,shininess:90,specular:0xaaaaaa}),stN);
+  for(let i=0;i<stN;i++){dummy.position.set(-3.3+sr()*6.6,-0.37+sr()*0.2,-0.9+sr()*1.8);const r=0.06+sr()*0.07;dummy.scale.set(r,r,r);dummy.updateMatrix();st.setMatrixAt(i,dummy.matrix);
+    const u=sr();st.setColorAt(i,new THREE.Color().setHSL(u<0.4?0.92:u<0.75?0.99:0.72,0.6,0.5));}
+  chip.add(st);
+  const fib=[];for(let i=0;i<170;i++){const x=-3.5+sr()*7,y=-0.39+sr()*0.26,z=-0.95+sr()*1.9;fib.push(x,y,z,x+0.3+sr()*0.5,y+sr()*0.08-0.04,z+sr()*0.4-0.2);}
+  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32BufferAttribute(fib,3));
+  chip.add(new THREE.LineSegments(fg,new THREE.LineBasicMaterial({color:0xe3ad6c,transparent:true,opacity:0.6})));
+  const enN=26*3,en=new THREE.InstancedMesh(sph,new THREE.MeshPhongMaterial({color:0x8a4fa8,shininess:70}),enN);
+  for(let i=0;i<enN;i++){dummy.position.set(-3.2+(i%26)*0.25,-0.485,-0.35+Math.floor(i/26)*0.35);dummy.scale.set(0.12,0.035,0.12);dummy.updateMatrix();en.setMatrixAt(i,dummy.matrix);}
+  chip.add(en);
+
+  /* four glass ports with ribbed bands and chrome caps */
+  const portFluids=[],tubeFluids=[],capY={};
+  function port(key,x,z,r,h,yc){
+    const g=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,44,1,true),glassMat(0.2,true));g.position.set(x,yc,z);g.renderOrder=4;chip.add(g);
+    for(const k of [0.22,0.5,0.76]){const t=new THREE.Mesh(new THREE.TorusGeometry(r,0.02,8,44),glassMat(0.55));t.rotation.x=Math.PI/2;t.position.set(x,yc-h/2+h*k,z);t.renderOrder=4;chip.add(t);}
+    const fh=h*0.62,f=new THREE.Mesh(new THREE.CylinderGeometry(r*0.9,r*0.9,fh,32),fluidMat(0.5));f.position.set(x,yc-h/2+0.05+fh/2,z);f.renderOrder=2;chip.add(f);portFluids.push(f);
+    const top=yc+h/2,cap=new THREE.Mesh(new THREE.CylinderGeometry(r*1.1,r*1.1,0.22,44),chromeMat());cap.position.set(x,top+0.11,z);chip.add(cap);
+    const cap2=new THREE.Mesh(new THREE.CylinderGeometry(r*0.86,r*0.86,0.1,44),chromeMat());cap2.position.set(x,top+0.27,z);chip.add(cap2);
+    const foot=new THREE.Mesh(new THREE.CylinderGeometry(r*1.75,r*1.95,0.3,48),chromeMat());foot.position.set(x,-1.3,z);chip.add(foot);
+    capY[key]=top+0.4;
+  }
+  port('tl',-4.0,-1.3,0.44,2.4,0.05);port('tr',4.0,-1.3,0.44,2.4,0.05);   // back ports: top channel inlet and outlet
+  port('bl',-4.0,1.15,0.52,2.5,0.1);port('br',4.0,1.15,0.52,2.5,0.1);     // front ports: bottom channel inlet and outlet
+
+  /* pump, tubes, collector */
+  const pump=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.6,1.8),new THREE.MeshPhongMaterial({color:0x4a5a60,shininess:60}));pump.position.set(-9.6,-0.1,-0.3);chip.add(pump);
+  const plunger=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.2,0.2),chromeMat());plunger.position.set(-10.9,-0.1,-0.3);chip.add(plunger);
+  const led=new THREE.Mesh(new THREE.SphereGeometry(0.1,12,10),new THREE.MeshBasicMaterial({color:0x3cc4bb}));led.position.set(-9.6,0.75,0.62);chip.add(led);
+  box(1.4,1.5,1.6,9.6,-0.1,-0.3,glassMat(0.3),true,4);
+  function tube(pts,r){
+    const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+    const o=new THREE.Mesh(new THREE.TubeGeometry(curve,40,r,14,false),glassMat(0.3,true));o.renderOrder=4;chip.add(o);
+    const f=new THREE.Mesh(new THREE.TubeGeometry(curve,40,r*0.72,12,false),fluidMat(0.6));f.renderOrder=2;chip.add(f);tubeFluids.push(f);
+  }
+  const mir=a=>a.map(p=>[-p[0],p[1],p[2]]);
+  const tTop=[[-8.7,0.0,-1.3],[-6.9,0.05,-1.3],[-5.7,0.45,-1.3],[-4.8,0.95,-1.3],[-4.3,0.98,-1.3]];
+  const tBot=[[-8.7,-0.7,0.5],[-6.8,-0.9,1.3],[-5.4,-0.5,1.5],[-4.6,-0.25,1.3]];
+  tube(tTop,0.33);tube(mir(tTop),0.33);tube(tBot,0.2);tube(mir(tBot),0.2);
+
+  /* wedges that narrow the top channel */
+  const shp=new THREE.Shape();shp.moveTo(-1.3,0);shp.lineTo(-0.45,1);shp.lineTo(0.45,1);shp.lineTo(1.3,0);shp.lineTo(-1.3,0);
+  const wg=new THREE.ExtrudeGeometry(shp,{depth:0.5,bevelEnabled:false});wg.rotateX(Math.PI/2);wg.translate(0,0.5,0);
+  const wmat=new THREE.MeshPhongMaterial({color:0x3b5a63,side:THREE.DoubleSide});
+  const wedgeA=new THREE.Mesh(wg,wmat),wedgeB=new THREE.Mesh(wg,wmat);
+  wedgeA.position.set(0,0,1.0);wedgeB.position.set(0,0,-1.0);chip.add(wedgeA,wedgeB);
+
+  /* soft contact shadow */
+  const shTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),rg=g.createRadialGradient(64,64,4,64,64,62);
+    rg.addColorStop(0,'rgba(40,60,70,.4)');rg.addColorStop(1,'rgba(40,60,70,0)');g.fillStyle=rg;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);})();
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(26,8),new THREE.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;shadow.position.set(0,-1.45,0);shadow.renderOrder=-1;chip.add(shadow);
+
+  /* tracer particles coloured by local speed, and ball-and-stick molecules */
+  const circ=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),rg=g.createRadialGradient(32,32,2,32,32,30);
+    rg.addColorStop(0,'rgba(255,255,255,1)');rg.addColorStop(0.6,'rgba(255,255,255,.9)');rg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=rg;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
+  const NPT=170,NPB=100,NW=NPT+NPB,NMT=10,NMB=6,NM=NMT+NMB,wp=[],mp=[];
+  for(let i=0;i<NW;i++)wp.push({ch:i<NPT?0:1,s:Math.random(),zr:Math.random()*2-1,yr:Math.random()});
+  const wpos=new Float32Array(NW*3),wcol=new Float32Array(NW*3);
+  const wgeo=new THREE.BufferGeometry();wgeo.setAttribute('position',new THREE.BufferAttribute(wpos,3));wgeo.setAttribute('color',new THREE.BufferAttribute(wcol,3));
+  const wpts=new THREE.Points(wgeo,new THREE.PointsMaterial({size:0.13,map:circ,vertexColors:true,transparent:true,depthWrite:false}));wpts.renderOrder=5;wpts.frustumCulled=false;chip.add(wpts);
+  const goldMat=new THREE.MeshPhongMaterial({color:0xe0b043,shininess:110,specular:0xffffff,transparent:true,opacity:1}),rodMat=new THREE.MeshPhongMaterial({color:0xb98a2a,transparent:true,opacity:1}),ball=new THREE.SphereGeometry(0.06,12,10),rod=new THREE.CylinderGeometry(0.016,0.016,1,6);
+  function molecule(){
+    const g=new THREE.Group(),pts=[[-0.2,0,0],[-0.07,0.11,0.03],[0.08,0.02,-0.05],[0.21,0.13,0.02]].map(p=>[p[0]+(Math.random()-0.5)*0.06,p[1]+(Math.random()-0.5)*0.06,p[2]+(Math.random()-0.5)*0.06]);
+    pts.forEach(p=>{const b=new THREE.Mesh(ball,goldMat);b.position.set(p[0],p[1],p[2]);g.add(b);});
+    for(let i=0;i<3;i++){const a=new THREE.Vector3(pts[i][0],pts[i][1],pts[i][2]),c=new THREE.Vector3(pts[i+1][0],pts[i+1][1],pts[i+1][2]),d=c.clone().sub(a),m=new THREE.Mesh(rod,rodMat);
+      m.position.copy(a.clone().add(c).multiplyScalar(0.5));m.scale.set(1,d.length(),1);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());g.add(m);}
+    g.renderOrder=6;chip.add(g);return g;
+  }
+  for(let i=0;i<NM;i++)mp.push({ch:i<NMT?0:1,s:Math.random(),zr:Math.random()*1.6-0.8,yr:Math.random(),g:molecule()});
+  const bubble=new THREE.Mesh(new THREE.SphereGeometry(0.26,18,14),new THREE.MeshPhongMaterial({color:0xffffff,transparent:true,opacity:0.8,shininess:120,specular:0xffffff}));
+  bubble.scale.set(1.3,1,1);bubble.visible=false;bubble.renderOrder=6;chip.add(bubble);
+  /* individual cells in the channels (green healthy, amber stressed, dark dead) */
+  const NC=200,cellMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshPhongMaterial({color:0xffffff,shininess:100,specular:0xffffff}),NC);
+  cellMesh.setColorAt(0,new THREE.Color(0x4cc47d));cellMesh.count=0;cellMesh.frustumCulled=false;cellMesh.renderOrder=6;chip.add(cellMesh);
+  /* cells that have reached the collector settle in a pile */
+  const NPILE=160,pile=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,10),new THREE.MeshPhongMaterial({color:0xffffff,shininess:80}),NPILE);
+  pile.setColorAt(0,new THREE.Color(0x4cc47d));pile.count=0;pile.frustumCulled=false;pile.renderOrder=3;chip.add(pile);
+  let pileSim=null,piled=0;
+  const CELLCOL={healthy:0x4cc47d,stressed:0xe0b040,dead:0x5a4a4a};
+  const trap=s=>{const d=Math.abs(s-0.5)*7.6;return d<=0.45?1:d>=1.3?0:(1.3-d)/0.85;};
+  const XS=s=>-3.8+7.6*s,tmpC=new THREE.Color();
+
+  /* sensors */
+  let sim_=null;
+  const SENS=[
+    {ch:'q',pos:[-3.0,0.25,0],txt:()=>'Flow '+sim_.M.q.toFixed(1)},
+    {ch:'DO',pos:[1.0,0.25,0.5],txt:()=>'O₂ '+sim_.M.DO.toFixed(2)},
+    {ch:'pH',pos:[3.0,0.25,-0.4],txt:()=>'pH '+sim_.M.pH.toFixed(2)},
+    {ch:'T',pos:[0,-0.97,0.9],txt:()=>sim_.M.T.toFixed(1)+' °C'},
+    {ch:'P',pos:[-3.3,-0.625,0.3],txt:()=>'P '+sim_.M.P.toFixed(1)+' kPa'}
+  ];
+  for(const s of SENS){s.mesh=new THREE.Mesh(new THREE.SphereGeometry(0.14,16,12),new THREE.MeshBasicMaterial({color:0x12803f}));s.mesh.position.set(s.pos[0],s.pos[1],s.pos[2]);s.mesh.renderOrder=7;chip.add(s.mesh);}
+
+  /* labels */
+  const labels=[];let collLab=null;
+  function mk(text,cls,pos,dx,dy,kind){const el=document.createElement('div');el.className='lb '+cls;el.textContent=text;labelsEl.appendChild(el);
+    const L={el,pos:new THREE.Vector3(pos[0],pos[1],pos[2]),dx:dx||0,dy:dy||0,kind,last:text};labels.push(L);return L;}
+  mk('INLET','port',[-4.0,capY.tl,-1.3],0,0,'port');mk('OUTLET','port',[4.0,capY.tr,-1.3],0,0,'port');
+  mk('INLET','port',[-4.0,capY.bl,1.15],0,0,'port');mk('OUTLET','port',[4.0,capY.br,1.15],0,0,'port');
+  mk('Virtual pump','',[-9.6,0.85,-0.3],0,0,'port');collLab=mk('Collector','',[9.6,0.85,-0.3],0,0,'port');
+  mk('Heater plate','',[0,-1.3,1.6],0,22,'port');
+
+  /* orbit controls */
+  const DEF={theta:1.45,phi:1.3};
+  let theta=DEF.theta,phi=DEF.phi,rad=14,zoomed=false,engaged=false,idle=9,pinch0=0;
+  const tgt=new THREE.Vector3(0,0.05,0),ptrs=new Map();
+  function fitRad(){const a=Math.max(0.5,host.clientWidth/Math.max(1,host.clientHeight));return clamp(14.5/(Math.tan(20*Math.PI/180)*Math.min(a,2.4)),12,36);}
+  host.addEventListener('pointerdown',e=>{try{host.setPointerCapture(e.pointerId);}catch(x){}
+    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});engaged=true;idle=0;
+    if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);}});
+  host.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;idle=0;
+    if(ptrs.size===1){theta+=dx*0.008;phi=clamp(phi-dy*0.008,0.12,Math.PI-0.12);}
+    else if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(d>0&&pinch0>0){rad=clamp(rad*pinch0/d,6,40);zoomed=true;}pinch0=d;}});
+  const up=e=>{ptrs.delete(e.pointerId);};
+  host.addEventListener('pointerup',up);host.addEventListener('pointercancel',up);host.addEventListener('pointerleave',()=>{engaged=false;});
+  host.addEventListener('wheel',e=>{if(!engaged)return;e.preventDefault();rad=clamp(rad*(1+e.deltaY*0.001),6,40);zoomed=true;idle=0;},{passive:false});
+  const resetView=()=>{theta=DEF.theta;phi=DEF.phi;zoomed=false;rad=fitRad();idle=9;};
+  host.addEventListener('dblclick',resetView);
+  host.tabIndex=0;
+  host.addEventListener('keydown',e=>{const k=e.key;if(k==='ArrowLeft')theta-=0.1;else if(k==='ArrowRight')theta+=0.1;else if(k==='ArrowUp')phi=clamp(phi-0.1,0.12,Math.PI-0.12);else if(k==='ArrowDown')phi=clamp(phi+0.1,0.12,Math.PI-0.12);else return;e.preventDefault();idle=0;});
+  function resize(){const w=Math.max(10,host.clientWidth),h=Math.max(10,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(!zoomed)rad=fitRad();}
+  resize();if(window.ResizeObserver)new ResizeObserver(resize).observe(host);else window.addEventListener('resize',resize);
+
+  let lastCol=0;const pv=new THREE.Vector3(),cream=new THREE.Color(0.99,0.94,0.9),rose=new THREE.Color(0.93,0.4,0.4);
+  function recolor(S){
+    for(let i=0;i<epiN;i++){const g=Math.exp(-Math.pow(epiX[i]/2.2,2)),mf=clamp(0.06+0.3*g+S.stress*(0.25+0.65*g),0,1);
+      tmpC.copy(cream).lerp(rose,mf);epi.setColorAt(i,tmpC);}
+    epi.instanceColor.needsUpdate=true;
+  }
+  const fluidHue=pH=>(pH<=7.4?lerp(95,182,clamp((pH-7.0)/0.4,0,1)):lerp(182,255,clamp((pH-7.4)/0.4,0,1)))/360;
+
+  return {
+    resetView,
+    render(sim,dtReal,speed,paused,opts){
+      sim_=sim;const S=sim.S,dt=Math.min(0.1,dtReal),dtv=paused?0:dt*Math.sqrt(speed);
+      if(opts.auto&&ptrs.size===0&&idle>3&&!paused)theta+=0.1*dt;idle+=dt;
+      camera.position.set(tgt.x+rad*Math.sin(phi)*Math.cos(theta),tgt.y+rad*Math.cos(phi),tgt.z+rad*Math.sin(phi)*Math.sin(theta));camera.lookAt(tgt);
+      // medium colour follows pH
+      tmpC.setHSL(fluidHue(S.pH),0.55,0.55);
+      fluidTop.material.color.copy(tmpC);fluidBot.material.color.copy(tmpC);for(const f of portFluids)f.material.color.copy(tmpC);for(const f of tubeFluids)f.material.color.copy(tmpC);
+      // heater plate glow
+      const dT=S.T-37,k=clamp(Math.abs(dT)/4,0,1)*0.9;heater.material.emissive.setRGB(dT>0?k:0.1*k,0.25*k,dT>0?0:k);
+      // narrowing wedges
+      const t=S.occl;wedgeA.visible=wedgeB.visible=S.occl>0.02;wedgeA.scale.set(1,1,-Math.max(0.001,t));wedgeB.scale.set(1,1,Math.max(0.001,t));
+      // tracers move at the local channel velocity
+      for(let i=0;i<NW;i++){const p=wp[i],top=p.ch===0,w=top?1-S.occl*trap(p.s):1,vl=(top?S.v1:S.v2)/w,prof=1.5*(1-0.9*p.zr*p.zr);
+        p.s+=vl*prof*dtv/TOP.L;if(p.s>=1){p.s-=1;p.zr=Math.random()*2-1;p.yr=Math.random();}
+        wpos[i*3]=XS(p.s);wpos[i*3+1]=top?0.08+p.yr*0.34:-0.76+p.yr*0.22;wpos[i*3+2]=top?p.zr*0.92*w:p.zr*0.8;
+        tmpC.setHSL(0.62*(1-clamp(vl*prof/6,0,1)),0.9,0.5);wcol[i*3]=tmpC.r;wcol[i*3+1]=tmpC.g;wcol[i*3+2]=tmpC.b;}
+      wgeo.attributes.position.needsUpdate=true;wgeo.attributes.color.needsUpdate=true;
+      for(const p of mp){const top=p.ch===0,w=top?1-S.occl*trap(p.s):1,vl=(top?S.v1:S.v2)/w;
+        p.s+=vl*0.9*dtv/TOP.L;if(p.s>=1){p.s-=1;p.zr=Math.random()*1.6-0.8;p.yr=Math.random();}
+        p.g.position.set(XS(p.s),top?0.12+p.yr*0.28:-0.74+p.yr*0.18,top?p.zr*0.8*w:p.zr*0.7);p.g.rotation.y+=dtv*0.6;}
+      const mo=clamp(S.DO/TI.doT,0.25,1);goldMat.opacity=mo;rodMat.opacity=mo;
+      // cells in transit
+      const cl=sim.cells,nc=Math.min(cl.length,NC);cellMesh.count=nc;
+      for(let i=0;i<nc;i++){const c=cl[i],top=c.ch===0,sC=Math.max(0,c.s),w=top?1-S.occl*trap(sC):1,dead=c.state==='dead';
+        dummy.position.set(XS(sC),top?0.12+c.yr*0.3:-0.74+c.yr*0.18,top?c.zr*0.8*w:c.zr*0.7);
+        const r=dead?0.1:0.118;dummy.scale.set(r,dead?r*0.75:r,r);dummy.updateMatrix();cellMesh.setMatrixAt(i,dummy.matrix);
+        tmpC.setHex(CELLCOL[c.state]);cellMesh.setColorAt(i,tmpC);}
+      cellMesh.instanceMatrix.needsUpdate=true;if(cellMesh.instanceColor)cellMesh.instanceColor.needsUpdate=true;
+      // collector pile
+      if(pileSim!==sim){pileSim=sim;piled=0;pile.count=0;}
+      const arr=sim.arrivals;
+      while(piled<arr.length&&piled<NPILE){const k=piled,layer=Math.floor(k/16),idx=k%16;
+        dummy.position.set(9.6+((idx%4)-1.5)*0.28+(Math.random()-0.5)*0.04,-0.72+layer*0.13,-0.3+(Math.floor(idx/4)-1.5)*0.28+(Math.random()-0.5)*0.04);
+        dummy.scale.set(0.1,0.1,0.1);dummy.updateMatrix();pile.setMatrixAt(k,dummy.matrix);tmpC.setHex(CELLCOL[arr[k]]);pile.setColorAt(k,tmpC);piled++;
+        pile.count=piled;pile.instanceMatrix.needsUpdate=true;if(pile.instanceColor)pile.instanceColor.needsUpdate=true;}
+      const ct='Collector · '+sim.collN+(sim.collN===1?' cell':' cells');if(collLab&&collLab.last!==ct){collLab.last=ct;collLab.el.textContent=ct;}
+      bubble.visible=S.bub;if(S.bub)bubble.position.set(XS(S.bubS),0.25,0);
+      plunger.position.x=-10.9+0.25*Math.sin(S.vol*6);led.material.color.setHex(S.purge>0?0xe0b040:(sim.ai?0x3cc4bb:0x8aa3aa));
+      const cols=[0x12803f,0xe0a020,0xe04040];
+      for(const s of SENS){const lv=sim.ST[s.ch].level;s.mesh.material.color.setHex(cols[lv]);s.mesh.scale.setScalar(lv?1+0.25*Math.sin(performance.now()/160):1);}
+      const now=performance.now();if(now-lastCol>250){lastCol=now;recolor(S);}
+      const w=host.clientWidth,h=host.clientHeight;camera.updateMatrixWorld();
+      for(const L of labels){const on=opts.ports;pv.copy(L.pos).project(camera);
+        const vis=on&&pv.z<1;L.el.style.display=vis?'':'none';
+        if(vis)L.el.style.transform=`translate(${(pv.x*0.5+0.5)*w+L.dx}px,${(-pv.y*0.5+0.5)*h+L.dy}px) translate(-50%,-110%)`;}
+      renderer.render(scene,camera);
+    }
+  };
+}
+
+/* ================= app state and colours ================= */
+let ML=null,sim=null,viewer=null,scenKey='normal',runName='Normal',customized=false,speed=3,paused=false,baseFlow=50;
+let C={};
+function readColors(){
+  const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();
+  C={ink:g('--ink'),muted:g('--muted'),line:g('--line'),accent:g('--accent'),surface2:g('--surface2'),
+     flow:g('--c-flow'),temp:g('--c-temp'),ph:g('--c-ph'),do:g('--c-do'),ok:g('--ok'),warn:g('--warn'),crit:g('--crit')};
+}
+function fit(cv){
+  const r=cv.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=Math.max(10,Math.round(r.width)),h=Math.max(10,Math.round(r.height));
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return {ctx,w,h};
+}
+function drawChart(cv,o){
+  const {ctx,w,h}=fit(cv);ctx.clearRect(0,0,w,h);
+  const padL=36,padR=8,padT=6,padB=16,pw=w-padL-padR,ph=h-padT-padB,N=150,F=o.fc?30:0;
+  let lo=o.lo,hi=o.hi;
+  for(const s of o.series){const d=s.data;for(let i=Math.max(0,d.length-N);i<d.length;i++){const v=d[i];if(v<lo)lo=v-(hi-lo)*0.05;if(v>hi)hi=v+(hi-lo)*0.05;}}
+  const y=v=>padT+ph*(1-(v-lo)/(hi-lo)),x=j=>padL+pw*((N-1+j)/(N-1+F));
+  ctx.font='400 10px JetBrains Mono, monospace';ctx.textBaseline='middle';
+  for(let i=0;i<3;i++){const v=lo+(hi-lo)*i/2,yy=y(v);ctx.strokeStyle=C.line;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();
+    ctx.fillStyle=C.muted;ctx.textAlign='right';ctx.fillText(v.toFixed(o.dec),padL-5,yy);}
+  if(o.band){ctx.globalAlpha=0.12;ctx.fillStyle=C.ok;const a=y(Math.min(hi,o.band[1])),b=y(Math.max(lo,o.band[0]));ctx.fillRect(padL,a,pw,b-a);ctx.globalAlpha=1;
+    ctx.setLineDash([3,3]);ctx.strokeStyle=C.ok;ctx.globalAlpha=0.5;for(const bv of o.band){if(bv>lo&&bv<hi){ctx.beginPath();ctx.moveTo(padL,y(bv));ctx.lineTo(w-padR,y(bv));ctx.stroke();}}ctx.setLineDash([]);ctx.globalAlpha=1;}
+  if(o.hl){ctx.setLineDash([4,3]);ctx.strokeStyle=C.warn;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(padL,y(o.hl));ctx.lineTo(w-padR,y(o.hl));ctx.stroke();ctx.setLineDash([]);}
+  ctx.strokeStyle=C.line;ctx.beginPath();ctx.moveTo(x(0),padT);ctx.lineTo(x(0),padT+ph);ctx.stroke();
+  for(const s of o.series){
+    const d=s.data,len=Math.min(d.length,N);if(len<2)continue;
+    ctx.beginPath();for(let k=0;k<len;k++){const j=k-(len-1),v=d[d.length-len+k];k?ctx.lineTo(x(j),y(v)):ctx.moveTo(x(j),y(v));}
+    ctx.lineWidth=s.w||1.8;ctx.strokeStyle=s.color;ctx.lineJoin='round';ctx.setLineDash(s.dash||[]);ctx.stroke();ctx.setLineDash([]);
+    if(s.main){const lv=d[d.length-1];ctx.beginPath();ctx.arc(x(0),y(lv),3.4,0,7);ctx.fillStyle=s.color;ctx.fill();
+      if(o.fc&&Math.abs(o.fc.slope*30)>o.fc.sig){const fv=lv+o.fc.slope*F;ctx.beginPath();ctx.moveTo(x(0),y(lv));ctx.lineTo(x(F),y(clamp(fv,lo,hi)));ctx.setLineDash([4,3]);ctx.strokeStyle=s.color;ctx.globalAlpha=0.8;ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}}
+  }
+  ctx.fillStyle=C.muted;ctx.textBaseline='alphabetic';ctx.textAlign='left';ctx.fillText('-150 s',padL,h-3);ctx.textAlign='center';ctx.fillText('now',x(0),h-3);if(F){ctx.textAlign='right';ctx.fillText('+30 s',w-padR,h-3);}
+}
+const SHORT={normal:'Normal',lactate:'Lactate',overgrowth:'Overgrowth',o2drop:'Low O₂',o2high:'High O₂',occlusion:'Narrowing',heater:'Heater',bubbles:'Bubbles'};
+function drawBench(){
+  const cv=$('cv-bench'),{ctx,w,h}=fit(cv);ctx.clearRect(0,0,w,h);
+  if(!BENCH.rows)return;
+  const padL=34,padB=18,padT=18,pw=w-padL-6,ph=h-padB-padT,n=BENCH.rows.length,gw=pw/n;
+  ctx.font='400 10px JetBrains Mono, monospace';ctx.textBaseline='middle';
+  for(const v of [0,0.5,1]){const yy=padT+ph*(1-v);ctx.strokeStyle=C.line;ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-6,yy);ctx.stroke();ctx.fillStyle=C.muted;ctx.textAlign='right';ctx.fillText(Math.round(v*100)+'%',padL-4,yy);}
+  BENCH.rows.forEach((r,i)=>{
+    const x0=padL+gw*i+gw*0.12,bw=gw*0.38;
+    [[r.off.inr,C.muted],[r.on.inr,C.accent]].forEach((b,k)=>{const bh=ph*b[0];ctx.fillStyle=b[1];ctx.fillRect(x0+k*bw,padT+ph-bh,bw-2,Math.max(1,bh));
+      ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(Math.round(b[0]*100),x0+k*bw+bw/2-1,padT+ph-bh-3);ctx.textBaseline='middle';});
+    ctx.fillStyle=C.muted;ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(SHORT[r.key],padL+gw*i+gw/2,h-4);ctx.textBaseline='middle';
+  });
+  ctx.textAlign='right';ctx.fillStyle=C.muted;ctx.fillRect(w-150,4,8,8);ctx.fillStyle=C.ink;ctx.textBaseline='middle';ctx.fillText('AI off',w-96,8);
+  ctx.fillStyle=C.accent;ctx.fillRect(w-80,4,8,8);ctx.fillStyle=C.ink;ctx.fillText('AI on',w-34,8);
+}
+
+/* ================= build static DOM ================= */
+const TILES=[{id:'q',name:'Flow rate',unit:'µL/min',color:'flow',dec:1},{id:'T',name:'Temperature',unit:'°C',color:'temp',dec:2},
+  {id:'pH',name:'pH',unit:'',color:'ph',dec:2},{id:'DO',name:'Dissolved oxygen',unit:'mg/L',color:'do',dec:2}];
+$('tiles').innerHTML=TILES.map(t=>`<section class="card tile" style="--c:var(--c-${t.color})" aria-label="${t.name}">
+  <div class="th"><span class="lbl"><i class="dot"></i>${t.name}</span><span class="pill" id="pl-${t.id}">OK</span></div>
+  <div class="val"><span id="v-${t.id}">–</span><small>${t.unit}</small></div>
+  <canvas id="cv-${t.id}" role="img" aria-label="${t.name} over the last 150 seconds with a 30 second forecast"></canvas>
+  <div class="sub"><span id="s1-${t.id}"></span><span id="s2-${t.id}"></span></div></section>`).join('');
+$('scen').innerHTML=Object.keys(SCEN).map(k=>`<button type="button" data-s="${k}" aria-pressed="false">${SCEN[k].label}</button>`).join('');
+const BIO=[['stress','Cell stress index'],['oxy','Oxygen availability'],['meta','Metabolic activity'],['tissue','Simulated tissue condition'],['stab','Environmental stability']];
+$('bio').innerHTML=BIO.map(b=>`<div class="bio"><span>${b[1]}</span><div class="bar"><i id="bb-${b[0]}" style="width:0"></i></div><b id="bv-${b[0]}">–</b></div>`).join('');
+const CTRL=[
+  ['Low pH (acid build-up)','Yes','Raise flow. Limited by the 4.9 kPa pressure ceiling.',F=>F.pH<7.3],
+  ['Low dissolved O₂','Partly','Flow helps only while the supplied medium holds enough oxygen. A weak supply needs re-oxygenation.',F=>F.DO<TI.warnLo],
+  ['High dissolved O₂','Yes','Lower flow. The controller cuts flow when oxygen passes its upper set-point.',F=>F.DO>TI.warnHi],
+  ['High pH','Partly','Lower flow. A persistent high pH points at the medium buffer, which this model does not include.',F=>F.pH>7.5],
+  ['Temperature drift','No','Heater or thermal control. Flow has almost no effect, so the AI raises an alert.',F=>sim.ST.T.level>0],
+  ['Channel narrowing','No','The pump can only compensate up to the pressure limit. Flush or replace the chip.',F=>sim.FL.occl.on],
+  ['Air bubbles','Partly','A short purge pulse helps. The source of the air needs fixing.',F=>sim.FL.bubble.on]
+];
+let ctrlKey='';
+const pct=x=>Math.round(x*100)+'%';
+
+/* ================= controls ================= */
+const SL=[['sBase','base',v=>v.toFixed(0)+' µL/min'],['sLoad','load',v=>v.toFixed(1)+'×'],['sAcid','acid',v=>v.toFixed(1)+'×'],['sO2','o2',v=>v.toFixed(1)+' mg/L'+(TI.liver?' ('+(v/MG).toFixed(0)+' mmHg)':'')],['sOccl','occl',v=>v.toFixed(0)+' %'],['sHeat','heat',v=>(v>=0?'+':'')+v.toFixed(1)+' °C']];
+function syncSliders(){for(const [id,key,f] of SL){$(id).value=sim.P[key];$('o'+id.slice(1)).textContent=f(sim.P[key]);}$('cBubble').checked=sim.P.bubble;}
+function markButtons(){document.querySelectorAll('#scen button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===scenKey)));}
+function markCustom(){if(!customized){customized=true;runName+=' (edited)';}scenKey='custom';markButtons();$('scenNote').textContent='Custom operating conditions.';}
+for(const [id,key,f] of SL)$(id).addEventListener('input',e=>{const v=parseFloat(e.target.value);sim.P[key]=v;$('o'+id.slice(1)).textContent=f(v);if(key==='base')baseFlow=v;else markCustom();});
+$('cBubble').addEventListener('change',e=>{sim.P.bubble=e.target.checked;markCustom();});
+const scenNote=k=>SCEN[k].note.replace('4.5×',TI.overLoad.toFixed(1)+'×');
+function startSim(key){
+  const s=createSim({p:{base:baseFlow},ai:$('aiOn').checked,ml:ML,cells:true});
+  s.warm(60);Object.assign(s.P,scenP(key));s.auto.on=$('cellAuto').checked;s.auto.ch=+$('cellCh').value;
+  sim=s;scenKey=key;runName=SCEN[key].label;customized=false;
+  sim.log('info','Scenario started from healthy tissue: '+SCEN[key].label);
+  syncSliders();markButtons();$('scenNote').textContent=scenNote(key);lastEvN=-1;
+}
+function setScenario(key){
+  if($('contSim').checked){
+    Object.assign(sim.P,NOMINAL,{o2:TI.o2,base:baseFlow},scenP(key));
+    runName+=' → '+SCEN[key].label;scenKey=key;customized=false;sim.log('info','Scenario continued without a reset: '+SCEN[key].label);
+    syncSliders();markButtons();$('scenNote').textContent=scenNote(key)+' (continuing the current simulation state)';
+  }else{saveRun(sim,runName);startSim(key);}
+}
+const TNOTE={liver:'Human hepatocyte model. Oxygen is read in mmHg, the liver readings table shows zonation, uptake, function, injury and viability, and the AI is retrained on liver-like normal and fault behaviour.',generic:'The original, tissue-agnostic model with a 6.5 mg/L oxygen target.'};
+$('tissueNote').textContent=TNOTE.liver;
+function applyTissue(id){
+  if(!TISSUES[id]||TISSUES[id]===TI)return;
+  saveRun(sim,runName);TI=TISSUES[id];
+  $('sO2').min=TI.sl[0];$('sO2').max=TI.sl[1];$('liverCard').hidden=!TI.liver;$('tissueNote').textContent=TNOTE[id];
+  ML=null;$('mlTag').textContent='retraining for '+TI.name;
+  BENCH.rows=null;$('benchBody').innerHTML='<tr><td colspan="6" class="empty">Press the button to compare how each scenario behaves with and without the AI controller.</td></tr>';$('benchStatus').textContent='not run (tissue changed)';
+  baseFlow=NOMINAL.base;ctrlKey='';startSim('normal');
+  setTimeout(()=>{try{ML=trainModels();sim.ml=ML;sim.log('info','AI retrained for '+TI.name);}catch(e){console.error(e);$('mlTag').textContent='training failed';}},60);
+}
+$('tissue').addEventListener('change',e=>applyTissue(e.target.value));
+$('scen').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setScenario(b.dataset.s);});
+function setSpeedBtns(){document.querySelectorAll('[data-speed]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.speed===speed)));}
+$('runBtn').addEventListener('click',()=>{paused=!paused;$('runBtn').textContent=paused?'Resume':'Pause';});
+document.querySelectorAll('[data-speed]').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.speed;setSpeedBtns();}));
+$('resetBtn').addEventListener('click',()=>{
+  saveRun(sim,runName);baseFlow=NOMINAL.base;$('aiOn').checked=true;$('contSim').checked=false;$('cellAuto').checked=false;speed=3;paused=false;$('runBtn').textContent='Pause';setSpeedBtns();startSim('normal');
+});
+$('aiOn').addEventListener('change',e=>{sim.ai=e.target.checked;sim.log('info',e.target.checked?'AI feedback control enabled':'Manual pump mode. Monitoring continues.');});
+$('viewReset').addEventListener('click',()=>{if(viewer)viewer.resetView();});
+$('sendCell').addEventListener('click',()=>sim.inject(1,+$('cellCh').value));
+$('sendTen').addEventListener('click',()=>sim.inject(10,+$('cellCh').value));
+$('cellAuto').addEventListener('change',e=>{sim.auto.on=e.target.checked;});
+$('cellCh').addEventListener('change',e=>{sim.auto.ch=+e.target.value;});
+$('benchBtn').addEventListener('click',()=>{
+  if(BENCH.running)return;$('benchBtn').disabled=true;$('benchStatus').textContent='running 0/'+Object.keys(SCEN).length;
+  runBench((i,n)=>{$('benchStatus').textContent=`running ${i}/${n}`;},()=>{$('benchBtn').disabled=false;$('benchStatus').textContent='done';renderBench();});
+});
+function renderBench(){
+  if(!BENCH.rows)return;
+  $('benchBody').innerHTML=BENCH.rows.map(r=>{const gain=r.on.inr-r.off.inr;
+    return `<tr><td>${r.label}</td><td class="num">${pct(r.off.inr)}</td><td class="num"><b>${pct(r.on.inr)}</b>${gain>0.05?' ▲':gain<-0.05?' ▼':''}</td><td class="num">${r.off.pH.toFixed(2)} / ${r.on.pH.toFixed(2)}</td><td class="num">${pct(r.off.viab)} / ${pct(r.on.viab)}</td><td>off ${r.off.rec}/${r.off.reps} · on ${r.on.rec}/${r.on.reps}</td></tr>`;}).join('');
+}
+
+/* ================= live refresh ================= */
+let lastEvN=-1,lastHistKey='';
+const LBL=['OK','WARN','CRIT'],CLS=['','warn','crit'];
+function barCol(v,warn,crit){return v>=crit?'var(--crit)':v>=warn?'var(--warn)':'var(--ok)';}
+function refresh(){
+  const S=sim.S,M=sim.M,A=sim.A,ST=sim.ST,FL=sim.FL,FC=sim.FC,F=A.F;
+  $('clock').textContent='T+'+fmtT(S.t-sim.t0);
+  const tgt={q:`Command ${M.cmd.toFixed(0)}`,T:'Target 37.0',pH:'Target 7.40',DO:TI.liver?`Target ${TI.doT} mg/L (${Math.round(TI.doT/MG)} mmHg)`:'Target '+TI.doT};
+  const etaT=c=>ST[c].level>0?'Out of range':Number.isFinite(FC[c].eta)?`Breach in ~${Math.round(FC[c].eta)} s`:'Stable';
+  const sub2={q:`Pressure ${M.P.toFixed(1)} kPa`,T:etaT('T'),pH:etaT('pH'),DO:(TI.liver?Math.round(M.DO/MG)+' mmHg · ':'')+etaT('DO')};
+  for(const t of TILES){
+    $('v-'+t.id).textContent=M[t.id].toFixed(t.dec);
+    const p=$('pl-'+t.id),lv=ST[t.id].level;p.textContent=LBL[lv];p.className='pill '+CLS[lv];
+    $('s1-'+t.id).textContent=tgt[t.id];$('s2-'+t.id).textContent=sub2[t.id];
+  }
+  // hydraulics
+  $('kCmd').textContent=S.cmd.toFixed(0);$('kP').textContent=M.P.toFixed(1);$('kSplit').textContent=pct(S.f1);
+  $('kV1').textContent=S.v1.toFixed(2);$('kV2').textContent=S.v2.toFixed(2);$('kV3').textContent=S.v3.toFixed(2);$('kShear').textContent=S.shear.toFixed(3);
+  const pb=$('pBar');pb.style.width=clamp(M.P/8*100,0,100)+'%';pb.style.background=M.P>7?'var(--crit)':M.P>5?'var(--warn)':'var(--ok)';
+  // biology (simulated)
+  const set=(k,w,txt,col)=>{$('bb-'+k).style.width=clamp(w,0,100)+'%';$('bb-'+k).style.background=col;$('bv-'+k).textContent=txt;};
+  set('stress',S.stress*100,Math.round(S.stress*100)+' / 100',barCol(S.stress,0.35,0.65));
+  set('oxy',S.oxy*100,Math.round(S.oxy*100)+'%',S.oxy<0.7?'var(--crit)':S.oxy<0.85?'var(--warn)':'var(--ok)');
+  set('meta',S.metaAct/2*100,Math.round(S.metaAct*100)+'%',S.metaAct>2||S.metaAct<0.5?'var(--warn)':'var(--ok)');
+  set('tissue',S.viab*100,sim.tissue()+' '+Math.round(S.viab*100)+'%',S.viab<0.7?'var(--crit)':S.viab<0.9?'var(--warn)':'var(--ok)');
+  set('stab',S.stab*100,Math.round(S.stab*100)+'%',S.stab<0.5?'var(--crit)':S.stab<0.75?'var(--warn)':'var(--ok)');
+  // liver readings
+  if(TI.liver){
+    const L=S.liv,band=(v,lo,hi)=>v<lo||v>hi?'warn':'ok',pillx=(c,t)=>`<span class="pill ${c}">${t}</span>`;
+    const zone=L.zone>0.66?'Perivenous-like':L.zone>0.25?'Midlobular':'Periportal-like';
+    const mm=S.DO/MG,rows=[
+      ['Oxygen tension (pO₂)',mm.toFixed(0)+' mmHg ('+S.DO.toFixed(2)+' mg/L)','30–70 mmHg along the sinusoid; hypoxic below about 20',pillx(mm<20||mm>110?'crit':band(mm,25,75),'Lit')],
+      ['Zone character',zone,'Periportal ≈ 60–70 mmHg · perivenous ≈ 25–35 mmHg',pillx('info','Lit')],
+      ['Oxygen uptake',L.ocr.toFixed(2)+' nmol/s/10⁶ cells','≈ 0.2–0.5 for cultured hepatocytes',pillx('info','Lit range')],
+      ['Albumin secretion',L.alb.toFixed(1)+' µg/day/10⁶ cells','Typically ≈ 20–60 in perfused chips; model baseline 37',pillx('info','Assumed')],
+      ['Urea synthesis',L.urea.toFixed(0)+' µg/day/10⁶ cells','Typically ≈ 50–100; higher with periportal oxygen',pillx('info','Assumed')],
+      ['CYP3A4 activity',L.cyp.toFixed(0)+' % of baseline','Rises toward perivenous (low O₂), needs O₂ to work',pillx('info','Fit')],
+      ['Acetaminophen susceptibility',L.apap.toFixed(0)+' / 100','Higher in perivenous cells (CYP2E1, CYP3A4)',pillx('info','Fit')],
+      ['Hypoxia signal (HIF-like)',L.hif.toFixed(0)+' / 100','Rises below about 25 mmHg',pillx('info','Assumed')],
+      ['Steatosis index',(L.steat*100).toFixed(0)+' %','Lipid build-up grows with hypoxia and acid',pillx('info','Assumed')],
+      ['LDH leakage',L.ldh.toFixed(1)+' % per day','Baseline about 2 %; rises with cell injury',pillx('info','Assumed')],
+      ['Viability',Math.round(S.viab*100)+' %','40.5 °C for 24 h ≈ 35 % loss',pillx(S.viab<0.7?'crit':S.viab<0.9?'warn':'ok','Lit anchor')],
+      ['Overall liver function',Math.round(L.fn*100)+' %','Product of oxygen, temperature, pH and viability factors',pillx(L.fn<0.5?'crit':L.fn<0.8?'warn':'ok','Model')]
+    ];
+    $('livBody').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="num"><b>${r[1]}</b></td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+    $('livClock').textContent='tissue time '+(S.t*TI.tClock/60).toFixed(1)+' h';
+  }
+  // AI status line
+  $('aiTxt').textContent=A.ctrlTxt;
+  $('aiDot').style.background=(A.cap||A.limited)?'var(--warn)':sim.ai?'var(--accent)':'var(--muted)';
+  // Isolation Forest panel
+  if(ML){
+    $('mlTag').textContent='100 trees · '+FEATS.length+' inputs';
+    $('scoreVal').textContent=A.sc?A.sc.toFixed(2):'–';
+    const sp=$('scorePill');sp.textContent=A.mlOn?'ANOMALY':'NORMAL';sp.className='pill '+(A.mlOn?'warn':'');
+    $('scoreThr').textContent='Alert threshold '+ML.thr.toFixed(2)+', three samples in a row';
+    const e=ML.eval;
+    $('mlInfo').textContent=`Trained on ${e.nNormal} samples from simulated healthy runs at different flow rates and cell loads (${(e.ms/1000).toFixed(1)} s in your browser). On held-out simulated episodes it flagged ${pct(e.faultRate)} of fault samples and ${pct(e.fpRate)} of normal samples. Faults that the pump partly corrects look normal to it, which is why the rule layer stays on.`;
+    // classifier
+    $('clsTop').textContent=CLS_LABEL[A.top];$('clsConf').textContent=Math.round(A.topConf*100)+'% confidence';
+    $('cls').innerHTML=CLASSES.map((c,i)=>{const p=A.probs?A.probs[i]:0,top=c.id===A.top&&A.probs;
+      return `<div class="vote${top?' top':''}"><span>${c.label}</span><div class="bar"><i style="width:${Math.round(p*100)}%"></i></div><span>${Math.round(p*100)}</span></div>`;}).join('');
+    const anyRule=CH.some(c=>ST[c].level>0)||FL.bubble.on||FL.occl.on;
+    $('clsAgree').textContent=(anyRule&&A.cls!=='normal'?'The rule layer and the classifier both report a problem. ':anyRule?'The rules report a problem. The classifier has not committed to a fault type yet. ':A.cls!=='normal'?'The classifier reports a fault before any rule limit is crossed. ':'No fault reported by rules or models. ')+`Held-out accuracy on simulated episodes: ${pct(e.rfAcc)}. Real hardware would need real training data.`;
+    // baseline comparison
+    if(A.feat){$('cmpBody').innerHTML=FEATS.map((f,j)=>{const v=A.feat[j],z=(v-ML.mean[j])/ML.sd[j],az=Math.abs(z),cls=az>4?'crit':az>2.5?'warn':'';
+      return `<tr${az>4?' class="hl"':''}><td>${f.n}</td><td>${ML.lo[j].toFixed(f.d)} to ${ML.hi[j].toFixed(f.d)}</td><td class="num">${v.toFixed(f.d)}</td><td><span class="zbar ${cls}" style="width:${Math.round(Math.min(az/6,1)*70)}px"></span> ${z>=0?'+':'−'}${az.toFixed(1)}σ</td></tr>`;}).join('');}
+  }else{$('mlTag').textContent='training…';$('scoreVal').textContent='–';$('scorePill').textContent='LEARNING';$('scorePill').className='pill info';
+    $('cmpBody').innerHTML='<tr><td colspan="4" class="empty">Training the models on simulated healthy and faulty runs…</td></tr>';$('clsTop').textContent='–';}
+  // why panel
+  const w=sim.why;
+  if(w)$('why').innerHTML=`<p><b>${esc(w.title)}</b> <span class="pill info">${w.src==='ml'?'machine learning':w.src==='rule'?'safety rule':w.src==='forecast'?'forecast':'controller'}</span> <span class="tag">T+${fmtT(w.t)}</span></p>
+    ${w.trigger?`<p>${esc(w.trigger)}</p>`:''}<div class="h">Evidence</div>${w.ev.map(x=>`<p>${esc(x)}</p>`).join('')}
+    ${w.ml.length?`<div class="h">Model view</div>${w.ml.map(x=>`<p>${esc(x)}</p>`).join('')}`:''}<div class="h">Pump at that moment</div><p>${esc(w.act)}</p>`;
+  else $('why').innerHTML='<p class="empty">No decision yet. Choose a scenario to watch the AI explain itself.</p>';
+  // controllability
+  const act=CTRL.map(r=>r[3](F)),key=act.join('');
+  if(key!==ctrlKey){ctrlKey=key;$('ctrlBody').innerHTML=CTRL.map((r,i)=>`<tr${act[i]?' class="hl"':''}><td>${r[0]}${act[i]?' <span class="pill warn">active</span>':''}</td><td><b>${r[1]}</b></td><td>${r[2]}</td></tr>`).join('');}
+  // alerts
+  const chips=[];
+  for(const c of CH)if(ST[c].level>0)chips.push(`<span class="pill ${CLS[ST[c].level]}">${CHN[c]} ${LBL[ST[c].level].toLowerCase()}</span>`);
+  if(FL.bubble.on)chips.push('<span class="pill warn">Bubble</span>');if(FL.occl.on)chips.push('<span class="pill crit">Narrowing</span>');if(FL.limit.on)chips.push('<span class="pill warn">Pump limit</span>');
+  if(A.mlOn)chips.push('<span class="pill info">ML anomaly</span>');if(A.cls!=='normal')chips.push(`<span class="pill info">${CLS_LABEL[A.cls]}</span>`);
+  for(const c of ['T','pH','DO'])if(ST[c].level===0&&Number.isFinite(FC[c].eta)&&FC[c].eta<60)chips.push(`<span class="pill info">Forecast ${CHN[c]}</span>`);
+  $('active').innerHTML=chips.length?chips.join(''):'<span class="pill">All channels in range</span>';
+  if(sim.evN!==lastEvN){lastEvN=sim.evN;
+    $('feed').innerHTML=sim.EV.length?sim.EV.slice(0,40).map(e=>`<li><time>${fmtT(e.t)}</time><span class="sev ${e.sev}">${{info:e.src==='ml'?'ml':'info',warn:'warn',crit:'crit',ok:'clear'}[e.sev]}</span><span>${esc(e.msg)}${e.trig?`<small>${esc(e.trig)}</small>`:''}</span></li>`).join(''):'<li class="empty" style="display:block">No events yet. Pick a scenario to see the AI respond.</li>';}
+  // cells and collector
+  {
+    const cl=sim.coll,sum=o=>o.healthy+o.stressed+o.dead;
+    const all={healthy:cl.injected.healthy+cl.shed.healthy,stressed:cl.injected.stressed+cl.shed.stressed,dead:cl.injected.dead+cl.shed.dead};
+    const row=(n,o,b)=>`<tr><td>${b?'<b>'+n+'</b>':n}</td><td class="num">${o.healthy}</td><td class="num">${o.stressed}</td><td class="num">${o.dead}</td><td class="num"><b>${sum(o)}</b></td></tr>`;
+    $('collBody').innerHTML=row('Cells you sent',cl.injected)+row('Cells shed by the tissue',cl.shed)+row('All cells collected',all,true);
+    const tr={healthy:0,stressed:0,dead:0};for(const c of sim.cells)tr[c.state]++;
+    $('collTransit').textContent=`In the chip now: ${sim.cells.length} (${tr.healthy} healthy, ${tr.stressed} stressed, ${tr.dead} dead). Sent ${sim.injTotal}, shed by tissue ${sim.shedTotal}.`;
+    const ca=Object.entries(cl.causes).sort((a,b)=>b[1]-a[1]);
+    $('collCauses').textContent=ca.length?'Cause of death among collected cells: '+ca.map(x=>x[0]+' '+x[1]).join(', ')+'.':'No dead cells collected yet.';
+    const tc=sim.cells.find(c=>c.id===sim.trackId)||sim.tracked,pc={healthy:'',stressed:'warn',dead:'crit'},col={healthy:'var(--ok)',stressed:'var(--warn)',dead:'var(--crit)'};
+    if(tc){
+      $('fcHead').textContent=`Cell #${tc.id} · ${tc.src==='shed'?'shed by tissue':'sent by you'} · ${tc.ch===0?'top':'bottom'} channel`;
+      const fs=$('fcState');fs.textContent=tc.state.toUpperCase()+(tc.s>=1?' · COLLECTED':'');fs.className='pill '+pc[tc.state];
+      const pos=clamp(tc.s,0,1)*100,dm=Math.min(1,tc.dmg)*100;
+      $('fcPos').textContent=Math.round(pos)+'%';$('fcBarPos').style.width=pos+'%';
+      $('fcDmg').textContent=Math.round(dm)+'%';const bd=$('fcBarDmg');bd.style.width=dm+'%';bd.style.background=col[tc.state];
+      $('fcLog').innerHTML=tc.log.slice().reverse().map(e=>`<li><time>${fmtT(e.t)}</time><span class="sev ${e.state==='dead'?'crit':e.state==='stressed'?'warn':e.state==='collected'?'info':'ok'}">${e.state}</span><span>${esc(e.msg)}</span></li>`).join('');
+    }else{
+      $('fcHead').textContent='Followed cell';$('fcState').textContent='–';$('fcState').className='pill';$('fcPos').textContent='0%';$('fcBarPos').style.width='0';$('fcDmg').textContent='0%';$('fcBarDmg').style.width='0';
+      $('fcLog').innerHTML='<li class="empty" style="display:block">Press “Send a cell”, then change the scenario to watch how it reacts.</li>';
+    }
+  }
+  // history
+  const st=sim.stats,hk=st.n+'|'+runs.length;
+  if(hk!==lastHistKey){lastHistKey=hk;
+    const row=(r,live)=>`<tr${live?' class="live"':''}><td>${esc(r.name)}${live?' · running':''}</td><td class="num">${fmtT(r.dur)}</td><td class="num">${r.dur?pct(r.tir):'–'}</td><td class="num">${r.alerts}</td><td class="num">${r.first==null?'–':fmtT(r.first)}</td><td class="num">${pct(r.viab)}</td><td class="num">${pct(r.ai)}</td></tr>`;
+    $('hist').innerHTML=row({name:runName,dur:st.n,tir:st.n?st.ok/st.n:0,alerts:st.alerts,first:st.first,viab:st.minViab,ai:st.n?st.aiN/st.n:0},true)+runs.map(r=>row(r,false)).join('');}
+}
+function drawAll(){
+  const H=sim.H,FC=sim.FC;
+  drawChart($('cv-q'),{series:[{data:H.cmd,color:C.muted,dash:[4,3],w:1.3},{data:H.q,color:C.flow,main:true}],lo:0,hi:160,dec:0});
+  drawChart($('cv-T'),{series:[{data:H.T,color:C.temp,main:true}],lo:33,hi:41,dec:1,band:[36,38],fc:{slope:FC.T.slope,sig:0.2}});
+  drawChart($('cv-pH'),{series:[{data:H.pH,color:C.ph,main:true}],lo:7.0,hi:7.7,dec:2,band:[7.3,7.5],fc:{slope:FC.pH.slope,sig:0.02}});
+  drawChart($('cv-DO'),{series:[{data:H.DO,color:C.do,main:true}],lo:TI.chart.lo,hi:TI.chart.hi,dec:TI.liver?2:1,band:[TI.warnLo,TI.warnHi],fc:{slope:FC.DO.slope,sig:0.15}});
+  drawChart($('cv-score'),{series:[{data:H.sc,color:C.ph,main:true}],lo:0.3,hi:0.8,dec:2,hl:ML?ML.thr:null});
+  drawBench();
+}
+
+/* ================= start ================= */
+readColors();
+try{viewer=makeViewer();}catch(e){viewer=null;console.error(e);}
+startSim('normal');sim.EV=[];sim.evN++;sim.log('info','Simulation started with healthy tissue');
+setSpeedBtns();refresh();
+matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);
+new MutationObserver(readColors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+let lastT=performance.now(),frame=0,lastUI=0;
+function loop(now){
+  const dtReal=Math.min(0.1,(now-lastT)/1000);lastT=now;frame++;
+  if(frame%45===0)readColors();
+  if(!paused)sim.advance(dtReal*speed);
+  if(viewer){try{viewer.render(sim,dtReal,speed,paused,{auto:$('autoRot').checked,ports:$('showPorts').checked,});}
+    catch(err){console.error(err);viewer=null;$('v3d').innerHTML='<div class="nowebgl">The 3D view hit an error and was turned off. Every other panel still works.</div>';}}
+  drawAll();
+  if(now-lastUI>100){lastUI=now;refresh();}
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+setTimeout(()=>{
+  try{ML=trainModels();sim.ml=ML;sim.log('info','Isolation Forest and Random Forest trained on simulated runs');}
+  catch(e){console.error(e);$('mlTag').textContent='training failed';}
+},150);
+
+})();
+</script>
+
+</body></html>
